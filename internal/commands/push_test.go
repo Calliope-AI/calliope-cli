@@ -768,27 +768,25 @@ func TestPushNoSugiereUnComandoConUnNombreDeTablaExtraño(t *testing.T) {
 	}
 }
 
-// Un enlace que sale de la carpeta puede apuntar a cualquier fichero del
-// equipo. Se rechaza en vez de omitirse: con replace, omitirlo borraría filas.
-func TestPushRechazaEnlacesQueSalenDeLaCarpeta(t *testing.T) {
+// Un enlace puede llevar a un fichero de fuera, o a uno oculto o de otro formato
+// de la propia carpeta. Se rechaza en vez de omitirse: con replace, un fichero
+// de menos borraría filas.
+func TestPushRechazaLosEnlacesDeUnaCarpeta(t *testing.T) {
 	fuera := fichero(t, t.TempDir(), "secreto.txt", "no subir")
-	dir := t.TempDir()
-	real := fichero(t, dir, "a.csv", "x\n1\n")
-	if err := os.Symlink(real, filepath.Join(dir, "b.csv")); err != nil {
-		t.Skipf("sin enlaces simbólicos: %v", err)
-	}
-	s := nuevoServidorDeCargas(t)
-	if r := push(t, s, dir, "--table", "t", "--mode", "replace"); r.err != nil || len(s.commit) != 2 {
-		t.Errorf("un enlace dentro de la carpeta debe valer: %v", r.err)
-	}
-
-	if err := os.Symlink(fuera, filepath.Join(dir, "c.csv")); err != nil {
-		t.Fatal(err)
-	}
-	s = nuevoServidorDeCargas(t)
-	e := push(t, s, dir, "--table", "t", "--mode", "replace").cli(t)
-	if e.ExitCode() != 2 || !strings.Contains(e.Message, "c.csv") || s.secuencia() != "" {
-		t.Errorf("salida=%d mensaje=%q pasos=%q", e.ExitCode(), e.Message, s.secuencia())
+	for nombre, destino := range map[string]string{"de fuera": fuera, "oculto": ".env", "vecino": "a.csv"} {
+		t.Run(nombre, func(t *testing.T) {
+			dir := t.TempDir()
+			fichero(t, dir, "a.csv", "x\n1\n")
+			fichero(t, dir, ".env", "no subir")
+			if err := os.Symlink(destino, filepath.Join(dir, "b.csv")); err != nil {
+				t.Skipf("sin enlaces simbólicos: %v", err)
+			}
+			s := nuevoServidorDeCargas(t)
+			e := push(t, s, dir, "--table", "t", "--mode", "replace").cli(t)
+			if e.ExitCode() != 2 || !strings.Contains(e.Message, "b.csv") || s.secuencia() != "" {
+				t.Errorf("salida=%d mensaje=%q pasos=%q", e.ExitCode(), e.Message, s.secuencia())
+			}
+		})
 	}
 }
 

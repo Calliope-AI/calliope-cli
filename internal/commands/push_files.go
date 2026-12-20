@@ -124,29 +124,25 @@ func listPushDir(dir string) (rutas, avisos []string, err error) {
 		return nil, nil, output.NewError(output.CodeUsage,
 			fmt.Sprintf("%q no se puede leer.", dir), "Comprueba los permisos de lectura de la carpeta.")
 	}
-	raiz, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return nil, nil, output.NewError(output.CodeUsage,
-			fmt.Sprintf("%q no se puede leer.", dir), "Comprueba los permisos de lectura de la carpeta.")
-	}
 	var subcarpetas, ignorados []string
 	for _, e := range entradas {
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 		r := filepath.Join(dir, e.Name())
-		// Stat y no e.Info: un enlace simbólico cuenta como su destino.
+		// Stat y no e.Info: un enlace a una carpeta se avisa como subcarpeta.
 		info, err := os.Stat(r)
 		switch {
 		case err == nil && info.IsDir():
 			subcarpetas = append(subcarpetas, e.Name())
 		case err != nil || !info.Mode().IsRegular() || fileFormat(e.Name()) == "":
 			ignorados = append(ignorados, e.Name())
-		case e.Type()&os.ModeSymlink != 0 && !insideDir(raiz, r):
-			// Podría apuntar a cualquier fichero del equipo. No basta con
-			// omitirlo: con replace, un fichero de menos borra filas.
+		case e.Type()&os.ModeSymlink != 0:
+			// Podría llevar a cualquier fichero, también a uno oculto o de otro
+			// formato. No basta con omitirlo: con replace, un fichero de menos
+			// borra filas.
 			return nil, nil, output.NewError(output.CodeUsage,
-				fmt.Sprintf("%q es un enlace a un fichero de fuera de la carpeta.", r),
+				fmt.Sprintf("%q es un enlace, y de una carpeta solo se suben ficheros.", r),
 				"Copia el fichero a la carpeta, o quita el enlace si no querías subirlo.")
 		default:
 			rutas = append(rutas, r)
@@ -164,17 +160,6 @@ func listPushDir(dir string) (rutas, avisos []string, err error) {
 			"Formatos admitidos: "+formatosAdmitidos+". Las subcarpetas no se recorren.")
 	}
 	return rutas, avisos, nil
-}
-
-// insideDir indica si el destino real de ruta está dentro de raiz, que ya
-// viene sin enlaces.
-func insideDir(raiz, ruta string) bool {
-	destino, err := filepath.EvalSymlinks(ruta)
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(raiz, destino)
-	return err == nil && filepath.IsLocal(rel)
 }
 
 // hash calcula el SHA-256 del fichero leyéndolo por trozos.
