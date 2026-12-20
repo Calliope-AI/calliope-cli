@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -47,7 +49,8 @@ func flagError(cmd *cobra.Command, err error) error {
 	var propio *output.CLIError
 	if errors.As(err, &invalido) && errors.As(err, &propio) {
 		e := *propio
-		e.Message = "--" + invalido.GetFlag().Name + ": " + e.Message
+		primera, n := utf8.DecodeRuneInString(e.Message)
+		e.Message = "--" + invalido.GetFlag().Name + ": " + string(unicode.ToLower(primera)) + e.Message[n:]
 		return &e
 	}
 	return output.NewError(output.CodeUsage,

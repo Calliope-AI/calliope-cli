@@ -198,6 +198,12 @@ func TestPushListasDeColumnasConComasYComillas(t *testing.T) {
 }
 
 func TestPushLaAyudaExplicaLasComillas(t *testing.T) {
+	var ayuda bytes.Buffer
+	cmd := newDataPushCmd(appctx.Deps{}, ritmoRapido())
+	cmd.SetOut(&ayuda)
+	if err := cmd.Help(); err != nil || strings.Contains(ayuda.String(), "(default [])") {
+		t.Errorf("la ayuda enseña un valor por defecto vacío (%v)", err)
+	}
 	for _, x := range []string{"comas o comillas", `--no-samples 'dni,"nombre, completo","dice ""hola"""'`} {
 		if !strings.Contains(pushLong, x) {
 			t.Errorf("la ayuda no dice %q", x)

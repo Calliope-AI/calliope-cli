@@ -129,7 +129,7 @@ func TestListaDeColumnasMalEscritaEsCLIError(t *testing.T) {
 	if !errors.As(err, &cliErr) || output.ExitCodeFor(err) != 2 {
 		t.Fatalf("err = %T %v", err, err)
 	}
-	if !strings.Contains(cliErr.Message, "--no-samples") || strings.Contains(cliErr.Message, "invalid argument") || strings.Contains(cliErr.Message, "bare") {
+	if !strings.HasPrefix(cliErr.Message, "--no-samples: no se entiende") || strings.Contains(cliErr.Message, "invalid argument") || strings.Contains(cliErr.Message, "bare") {
 		t.Errorf("mensaje = %q", cliErr.Message)
 	}
 	if !strings.Contains(cliErr.Hint, `""`) {

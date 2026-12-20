@@ -42,7 +42,7 @@ func (c *columnas) Type() string { return "strings" }
 
 func (c *columnas) String() string {
 	if c.v == nil || len(*c.v) == 0 {
-		return "[]"
+		return "" // la ayuda no enseña un valor por defecto vacío
 	}
 	var b strings.Builder
 	w := csv.NewWriter(&b)
