@@ -794,14 +794,22 @@ func TestPushRechazaEnlacesQueSalenDeLaCarpeta(t *testing.T) {
 
 func TestPushNoEscribeSecuenciasDeEscapeDeLosNombres(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "a\x1b[2J.csv"), []byte("x\n1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "b\x1b[2J.txt"), []byte("x"), 0o600); err != nil {
 		t.Skipf("el sistema no admite ese nombre: %v", err)
 	}
-	fichero(t, dir, "b\x1b[2J.txt", "x")
+	fichero(t, dir, "a.csv", "x\n1\n")
 	os.Mkdir(filepath.Join(dir, "c\x1b[2J"), 0o755)
 	r := push(t, nuevoServidorDeCargas(t), dir, "--table", "t", "--mode", "append")
-	if strings.Contains(r.stderr, "\x1b") || !strings.Contains(r.stderr, "Subiendo 1/1") {
-		t.Errorf("stderr=%q", r.stderr)
+	if r.err != nil || strings.Contains(r.stderr, "\x1b") || !strings.Contains(r.stderr, "[2J.txt") {
+		t.Errorf("err=%v stderr=%q", r.err, r.stderr)
+	}
+
+	// Un fichero que sí se subiría daría una cabecera multipart inválida.
+	fichero(t, dir, "a\x1b[2J.csv", "x\n1\n")
+	s := nuevoServidorDeCargas(t)
+	e := push(t, s, dir, "--table", "t", "--mode", "append").cli(t)
+	if e.ExitCode() != 2 || strings.Contains(e.Message, "\x1b") || s.secuencia() != "" {
+		t.Errorf("salida=%d mensaje=%q pasos=%q", e.ExitCode(), e.Message, s.secuencia())
 	}
 }
 

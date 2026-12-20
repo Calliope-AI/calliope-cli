@@ -257,7 +257,7 @@ func (p *pusher) run(ctx context.Context, org string, req sdk.OpenLoadRequest, f
 	cerrar := make([]sdk.LoadFile, 0, len(ficheros))
 	for i := range ficheros {
 		f := &ficheros[i]
-		fmt.Fprintf(p.progreso, "Subiendo %d/%d: %s (%s)\n", i+1, len(ficheros), sinControl(f.name), tamano(f.size))
+		fmt.Fprintf(p.progreso, "Subiendo %d/%d: %s (%s)\n", i+1, len(ficheros), f.name, tamano(f.size))
 		nombre := ""
 		err := p.retry(ctx, func() (err error) {
 			nombre, err = p.cli.UploadLoadFile(ctx, p.orgID, p.loadID, f.part())

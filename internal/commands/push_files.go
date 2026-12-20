@@ -93,6 +93,10 @@ func collectPushFiles(ruta string) ([]pushFile, []string, error) {
 		}
 		f := pushFile{path: r, name: filepath.Base(r), size: info.Size(), modTime: info.ModTime()}
 		switch {
+		case sinControl(f.name) != f.name:
+			return nil, nil, output.NewError(output.CodeUsage,
+				fmt.Sprintf("El nombre de %q tiene caracteres de control.", r),
+				"Cambia el nombre del fichero y vuelve a lanzar el comando.")
 		case f.size == 0:
 			return nil, nil, output.NewError(output.CodeRejected,
 				fmt.Sprintf("%q está vacío (0 bytes).", r),
