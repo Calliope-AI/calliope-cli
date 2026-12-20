@@ -76,8 +76,8 @@ El nombre que aparece ahí es el que se usa en SQL; puede no ser igual que el de
 
 **Ficheros.** Parquet, CSV con cabecera, `.csv.gz` y `.csv.zst`; hasta 1000 por
 carga y 5 GB cada uno. De una carpeta se suben los ficheros admitidos de su
-primer nivel, por orden de nombre. Las subcarpetas no se recorren y una carga no
-mezcla Parquet con CSV.
+primer nivel, por orden de nombre. Las subcarpetas no se recorren, una carga no
+mezcla Parquet con CSV y un enlace a un fichero de fuera de la carpeta se rechaza.
 
 **Repetir es seguro.** Volver a lanzar el mismo comando no duplica datos: si ya
 estaban, responde «nada que hacer» y sale con `0`. Los cortes de red se

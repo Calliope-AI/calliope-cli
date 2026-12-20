@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Calliope-AI/calliope-cli/internal/appctx"
+	"github.com/Calliope-AI/calliope-cli/internal/config"
 	"github.com/Calliope-AI/calliope-cli/internal/output"
 	"github.com/Calliope-AI/calliope-cli/internal/presenter"
 	"github.com/Calliope-AI/calliope-cli/internal/sdk"
@@ -117,6 +119,12 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 			}
 			if len(peticion.NoSamples) > 0 {
 				fmt.Fprintln(d.Stderr, noSamplesNotice(peticion.NoSamples))
+			}
+			// .calliope/config.json viaja con el repositorio: si es quien
+			// decide dónde se escribe, quien lanza el comando debe verlo.
+			switch ctx.Cfg.Get(config.KeyOrg).Source {
+			case config.SourceProject, config.SourceRepo:
+				fmt.Fprintf(d.Stderr, "Aviso: se sube a la organización %q, fijada en el .calliope/config.json de este proyecto. Para elegir otra: --org <nombre>\n", ctx.Org)
 			}
 
 			// La primera señal cancela con orden; al soltarla, una segunda
@@ -249,7 +257,7 @@ func (p *pusher) run(ctx context.Context, org string, req sdk.OpenLoadRequest, f
 	cerrar := make([]sdk.LoadFile, 0, len(ficheros))
 	for i := range ficheros {
 		f := &ficheros[i]
-		fmt.Fprintf(p.progreso, "Subiendo %d/%d: %s (%s)\n", i+1, len(ficheros), f.name, tamano(f.size))
+		fmt.Fprintf(p.progreso, "Subiendo %d/%d: %s (%s)\n", i+1, len(ficheros), sinControl(f.name), tamano(f.size))
 		nombre := ""
 		err := p.retry(ctx, func() (err error) {
 			nombre, err = p.cli.UploadLoadFile(ctx, p.orgID, p.loadID, f.part())
@@ -473,6 +481,10 @@ func fileProblem(f *pushFile, err error) error {
 
 // --- Resultado ---
 
+// identificadorSQL es un nombre de tabla que se puede pegar en un shell: la
+// pista es un comando, y el nombre viene del servidor.
+var identificadorSQL = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
+
 func pushResult(l *sdk.DataLoad, avisos io.Writer) presenter.Result {
 	tabla := sinControl(l.Table)
 	resumen := pushSummary(tabla, l)
@@ -485,12 +497,15 @@ func pushResult(l *sdk.DataLoad, avisos io.Writer) presenter.Result {
 		_, err := fmt.Fprintln(w, strings.Join(append([]string{resumen}, pushExtras(l)...), "\n"))
 		return err
 	}
+	pistas := []output.Breadcrumb{{Action: "esquema", Cmd: "calliope schema"}}
+	if identificadorSQL.MatchString(l.Table) {
+		// COUNT y no SELECT *: un agente que siga la pista no debe traerse
+		// filas que nadie ha pedido.
+		pistas = append([]output.Breadcrumb{{Action: "comprobar",
+			Cmd: fmt.Sprintf("calliope query \"SELECT COUNT(*) FROM %s\"", l.Table)}}, pistas...)
+	}
 	return presenter.Result{
-		Envelope: output.OKEnvelope(l.Raw, resumen,
-			// COUNT y no SELECT *: un agente que siga la pista no debe traerse
-			// filas que nadie ha pedido.
-			output.Breadcrumb{Action: "comprobar", Cmd: fmt.Sprintf("calliope query \"SELECT COUNT(*) FROM %s\"", tabla)},
-			output.Breadcrumb{Action: "esquema", Cmd: "calliope schema"}),
+		Envelope: output.OKEnvelope(l.Raw, resumen, pistas...),
 		Text:     texto,
 		Markdown: texto,
 	}

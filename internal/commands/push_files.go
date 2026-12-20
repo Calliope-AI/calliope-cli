@@ -120,6 +120,11 @@ func listPushDir(dir string) (rutas, avisos []string, err error) {
 		return nil, nil, output.NewError(output.CodeUsage,
 			fmt.Sprintf("%q no se puede leer.", dir), "Comprueba los permisos de lectura de la carpeta.")
 	}
+	raiz, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, nil, output.NewError(output.CodeUsage,
+			fmt.Sprintf("%q no se puede leer.", dir), "Comprueba los permisos de lectura de la carpeta.")
+	}
 	var subcarpetas, ignorados []string
 	for _, e := range entradas {
 		if strings.HasPrefix(e.Name(), ".") {
@@ -133,15 +138,21 @@ func listPushDir(dir string) (rutas, avisos []string, err error) {
 			subcarpetas = append(subcarpetas, e.Name())
 		case err != nil || !info.Mode().IsRegular() || fileFormat(e.Name()) == "":
 			ignorados = append(ignorados, e.Name())
+		case e.Type()&os.ModeSymlink != 0 && !insideDir(raiz, r):
+			// Podría apuntar a cualquier fichero del equipo. No basta con
+			// omitirlo: con replace, un fichero de menos borra filas.
+			return nil, nil, output.NewError(output.CodeUsage,
+				fmt.Sprintf("%q es un enlace a un fichero de fuera de la carpeta.", r),
+				"Copia el fichero a la carpeta, o quita el enlace si no querías subirlo.")
 		default:
 			rutas = append(rutas, r)
 		}
 	}
 	if len(ignorados) > 0 {
-		avisos = append(avisos, "Aviso: no se suben, por no ser un fichero de un formato admitido: "+strings.Join(ignorados, ", ")+".")
+		avisos = append(avisos, "Aviso: no se suben, por no ser un fichero de un formato admitido: "+sinControl(strings.Join(ignorados, ", "))+".")
 	}
 	if len(subcarpetas) > 0 {
-		avisos = append(avisos, "Aviso: las subcarpetas no se recorren: "+strings.Join(subcarpetas, ", ")+".")
+		avisos = append(avisos, "Aviso: las subcarpetas no se recorren: "+sinControl(strings.Join(subcarpetas, ", "))+".")
 	}
 	if len(rutas) == 0 {
 		return nil, nil, output.NewError(output.CodeUsage,
@@ -149,6 +160,17 @@ func listPushDir(dir string) (rutas, avisos []string, err error) {
 			"Formatos admitidos: "+formatosAdmitidos+". Las subcarpetas no se recorren.")
 	}
 	return rutas, avisos, nil
+}
+
+// insideDir indica si el destino real de ruta está dentro de raiz, que ya
+// viene sin enlaces.
+func insideDir(raiz, ruta string) bool {
+	destino, err := filepath.EvalSymlinks(ruta)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(raiz, destino)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // hash calcula el SHA-256 del fichero leyéndolo por trozos.

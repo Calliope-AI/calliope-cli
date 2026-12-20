@@ -749,3 +749,79 @@ func TestPushSinTerminalNoEscribeProgreso(t *testing.T) {
 		t.Errorf("en un terminal se esperaba ver qué se sube: %q", r.stderr)
 	}
 }
+
+// --- Entradas que no controla quien lanza el comando ---
+
+// La pista es un comando que alguien puede pegar en su shell: solo se arma con
+// un nombre de tabla que sea un identificador.
+func TestPushNoSugiereUnComandoConUnNombreDeTablaExtraño(t *testing.T) {
+	for tabla, sugiere := range map[string]bool{"erp.facturas_2": true, "t$(touch x)": false, "t; DROP": false, "a.b.c": false} {
+		s := nuevoServidorDeCargas(t)
+		s.estados = []string{`{"loadId":"load-1","status":"COMPLETED","table":"` + tabla + `","result":{"rowsTotal":1}}`}
+		r := push(t, s, csv1(t), "--table", "t", "--mode", "append", "--jq", ".breadcrumbs[].cmd")
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if got := strings.Contains(r.out, "COUNT(*)"); got != sugiere {
+			t.Errorf("%q: sugiere=%v, se esperaba %v: %s", tabla, got, sugiere, r.out)
+		}
+	}
+}
+
+// Un enlace que sale de la carpeta puede apuntar a cualquier fichero del
+// equipo. Se rechaza en vez de omitirse: con replace, omitirlo borraría filas.
+func TestPushRechazaEnlacesQueSalenDeLaCarpeta(t *testing.T) {
+	fuera := fichero(t, t.TempDir(), "secreto.txt", "no subir")
+	dir := t.TempDir()
+	real := fichero(t, dir, "a.csv", "x\n1\n")
+	if err := os.Symlink(real, filepath.Join(dir, "b.csv")); err != nil {
+		t.Skipf("sin enlaces simbólicos: %v", err)
+	}
+	s := nuevoServidorDeCargas(t)
+	if r := push(t, s, dir, "--table", "t", "--mode", "replace"); r.err != nil || len(s.commit) != 2 {
+		t.Errorf("un enlace dentro de la carpeta debe valer: %v", r.err)
+	}
+
+	if err := os.Symlink(fuera, filepath.Join(dir, "c.csv")); err != nil {
+		t.Fatal(err)
+	}
+	s = nuevoServidorDeCargas(t)
+	e := push(t, s, dir, "--table", "t", "--mode", "replace").cli(t)
+	if e.ExitCode() != 2 || !strings.Contains(e.Message, "c.csv") || s.secuencia() != "" {
+		t.Errorf("salida=%d mensaje=%q pasos=%q", e.ExitCode(), e.Message, s.secuencia())
+	}
+}
+
+func TestPushNoEscribeSecuenciasDeEscapeDeLosNombres(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a\x1b[2J.csv"), []byte("x\n1\n"), 0o600); err != nil {
+		t.Skipf("el sistema no admite ese nombre: %v", err)
+	}
+	fichero(t, dir, "b\x1b[2J.txt", "x")
+	os.Mkdir(filepath.Join(dir, "c\x1b[2J"), 0o755)
+	r := push(t, nuevoServidorDeCargas(t), dir, "--table", "t", "--mode", "append")
+	if strings.Contains(r.stderr, "\x1b") || !strings.Contains(r.stderr, "Subiendo 1/1") {
+		t.Errorf("stderr=%q", r.stderr)
+	}
+}
+
+// Un .calliope/config.json viaja con el repositorio: si es quien elige dónde se
+// escribe, se dice siempre, también fuera de un terminal.
+func TestPushDiceLaOrganizacionSiLaEligeElProyecto(t *testing.T) {
+	s := nuevoServidorDeCargas(t)
+	r := pushCon(t, context.Background(), s, func(d *appctx.Deps) {
+		d.IsTTY = false
+		anterior := d.Env
+		d.Env = func(k string) string {
+			if k == "CALLIOPE_ORG" {
+				return ""
+			}
+			return anterior(k)
+		}
+		os.Mkdir(filepath.Join(d.Cwd, ".calliope"), 0o755)
+		fichero(t, filepath.Join(d.Cwd, ".calliope"), "config.json", `{"org":"acme"}`)
+	}, csv1(t), "--table", "t", "--mode", "append")
+	if r.err != nil || !strings.Contains(r.stderr, `"acme"`) || !strings.Contains(r.stderr, "--org") {
+		t.Errorf("err=%v stderr=%q", r.err, r.stderr)
+	}
+}
