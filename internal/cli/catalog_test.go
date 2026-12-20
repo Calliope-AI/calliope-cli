@@ -44,11 +44,11 @@ func TestCatalogDevuelveSoloLasHojas(t *testing.T) {
 // exit 0 en los seis grupos.
 //
 // Este test asevera el comportamiento correcto por sí mismo, ejecutando el
-// árbol real de comandos con ambos argumentos por cada uno de los seis
+// árbol real de comandos con ambos argumentos por cada uno de los
 // grupos, así que no puede volver a colarse un bug que preserve el mecanismo
 // (RunE ausente o presente) pero rompa el comportamiento.
 func TestGrupoDeRecursosMuestraAyudaPeladoYFallaConSubcomandoDesconocido(t *testing.T) {
-	grupos := []string{"auth", "orgs", "config", "docs", "concepts", "rules"}
+	grupos := []string{"auth", "orgs", "config", "data", "docs", "concepts", "rules"}
 
 	for _, g := range grupos {
 		t.Run(g+"/pelado muestra ayuda con exit 0", func(t *testing.T) {

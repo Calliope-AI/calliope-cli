@@ -37,12 +37,137 @@ la sección de estado del proyecto más abajo.
 
 ## Comandos
 
-El CLI tiene 22 comandos, agrupados en `auth`, `orgs`, `config`, `docs`,
-`concepts` y `rules`, más los sueltos `ask`, `query`, `schema`, `doctor`,
+El CLI tiene 23 comandos, agrupados en `auth`, `orgs`, `config`, `data`,
+`docs`, `concepts` y `rules`, más los sueltos `ask`, `query`, `schema`, `doctor`,
 `skill` y `version`. `calliope <grupo> --help` lista los de cada grupo; la
 lista completa, con una línea de descripción por comando, vive en el skill
 embebido (ver más abajo) y se mantiene sincronizada con el binario porque se
 deriva del árbol de comandos real, no se escribe a mano.
+
+## Subir datos
+
+    calliope data push clientes.parquet --table clientes --mode replace
+    calliope data push ./facturas/      --table facturas --mode upsert --key id_factura
+    calliope data push log.csv          --table eventos  --mode append
+
+Sube un fichero, o todos los de una carpeta, a una tabla como **una sola
+carga**: o entra todo o la tabla no cambia. Espera a que termine y lo resume:
+
+    erp.facturas: 1200 filas recibidas (200 nuevas, 1000 actualizadas). Total: 45200.
+
+El nombre que aparece ahí es el que se usa en SQL; puede no ser igual que el de
+`--table`. Con `--json`, `data` lleva la respuesta completa del servidor.
+
+| Modo | Qué hace | Cuándo usarlo |
+|---|---|---|
+| `append` | Añade las filas | Registros que nunca cambian |
+| `upsert` | Actualiza por clave e inserta lo nuevo | Tablas grandes con altas y cambios |
+| `replace` | La tabla pasa a ser exactamente lo que subes | Tablas maestras, o cuando importan los borrados |
+
+| Opción | Qué hace |
+|---|---|
+| `--table` | Tabla de destino (obligatoria). Si no existe, se crea |
+| `--mode` | `append`, `upsert` o `replace` (obligatorio) |
+| `--key a,b` | Columnas que identifican cada fila. Se recuerda para las cargas siguientes. Con `replace`, `--key ""` olvida la guardada |
+| `--datasource` | Origen de datos que agrupa la tabla. Si se omite, el mismo que usan las subidas de la web |
+| `--no-samples a,b` | No guarda ni envía ejemplos de esas columnas. **No las oculta**: ver más abajo |
+| `--allow-samples a` | Deshace `--no-samples` para esas columnas |
+| `--timeout 30m` | Espera máxima **una vez subidos los ficheros**. La subida no tiene límite mientras avance |
+
+**Ficheros.** Parquet, CSV con cabecera, `.csv.gz` y `.csv.zst`; hasta 1000 por
+carga y 5 GB cada uno. De una carpeta se suben los ficheros admitidos de su
+primer nivel, por orden de nombre. Las subcarpetas no se recorren y una carga no
+mezcla Parquet con CSV.
+
+**Repetir es seguro.** Volver a lanzar el mismo comando no duplica datos: si ya
+estaban, responde «nada que hacer» y sale con `0`. Los cortes de red se
+reintentan solos. Con Ctrl+C o al agotarse `--timeout`, la carga se cancela si
+aún no se había cerrado; si ya estaba en marcha, sigue en el servidor y el
+mensaje da su identificador.
+
+**Si cambian las columnas.** Una columna nueva se añade. Si un tipo crece sin
+pérdida posible (`DECIMAL(10,2)` a `DECIMAL(12,2)`, `INTEGER` a `DECIMAL(12,2)`),
+la columna se amplía y el resumen lo indica. Cualquier otro cambio de tipo hace
+fallar la carga sin tocar la tabla. Eso solo funciona con **Parquet**, que
+declara los tipos: un CSV no amplía columnas, y un valor que no cabe en el tipo
+de la tabla hace fallar la carga con `INVALID_FILE`. Si los tipos pueden
+cambiar, usa Parquet y fíjalos al extraer.
+
+**Conserva tus ficheros.** Calliope no guarda una copia de seguridad desde la
+que rehacer estas tablas: si se perdieran, habría que volver a subirlas. En una
+tabla que solo recibe `upsert`, un `replace` de vez en cuando libera además el
+espacio que ocupan los ficheros anteriores en tu plan.
+
+### Columnas con datos personales
+
+    calliope data push ciudadanos.parquet --table ciudadanos --mode replace --no-samples dni,nombre,email
+
+`--no-samples` **no oculta la columna ni evita que se suba**. Esto es lo que hace
+y lo que no:
+
+- **Sí:** Calliope no guarda valores de ejemplo, mínimos, máximos ni medias de
+  esas columnas, ni los envía al modelo por su cuenta. Se aplica desde la primera
+  carga y se recuerda para las siguientes.
+- **No:** los datos se cargan y se pueden consultar. Si una consulta del chat o de
+  un agente lee la columna, **sus valores se muestran y llegan al modelo**.
+- **No reescribe el pasado:** si la columna ya tenía ejemplos, las conversaciones
+  y paneles anteriores conservan lo que tuvieran.
+
+Si no quieres ese riesgo, **no subas la columna**: quítala del fichero antes de
+subirlo o, si usas la plantilla de Oracle, no la incluyas al extraer. El comando
+lo recuerda por stderr cada vez que se usa la opción, sin alterar la salida de
+`--json`.
+
+### Desde un cron
+
+El código de salida dice si merece la pena reintentar:
+
+| Código | Significado | ¿Reintentar? |
+|---|---|---|
+| `0` | Cargado, o nada que hacer | — |
+| `1` | Fallo temporal, desconocido o interrumpido | Sí |
+| `2` | Uso incorrecto | No |
+| `3` | Sin autorización | No |
+| `4` | No existe la organización o la carga | No |
+| `5` | Demasiadas peticiones | Sí, más tarde |
+| `6` | Rechazado por los datos, la tabla o el plan | No, hasta corregirlo |
+| `7` | Se agotó `--timeout` | Sí |
+
+`/usr/local/bin/subir-facturas`:
+
+    #!/bin/sh
+    # La clave, en un fichero que solo pueda leer el usuario del cron (chmod 600).
+    CALLIOPE_API_KEY=$(cat "$HOME/.calliope-clave") || exit 3
+    CALLIOPE_ORG=miorg
+    export CALLIOPE_API_KEY CALLIOPE_ORG
+
+    intento=1
+    while :; do
+      calliope data push /datos/facturas/ --table facturas --mode upsert --key id_factura
+      salida=$?
+      case $salida in
+        0) exit 0 ;;
+        1|5|7)  # temporal: se repite, es seguro
+          if [ "$intento" -ge 3 ]; then
+            echo "facturas: sin éxito tras $intento intentos (código $salida)" >&2
+            exit "$salida"
+          fi
+          intento=$((intento + 1))
+          sleep 600 ;;
+        *)      # 2, 3, 4 y 6: repetir no lo arregla
+          echo "facturas: hay que revisarlo a mano (código $salida)" >&2
+          exit "$salida" ;;
+      esac
+    done
+
+Y en el crontab, cada noche a las 2:30:
+
+    30 2 * * * /usr/local/bin/subir-facturas >> "$HOME/calliope-facturas.log" 2>&1
+
+Fuera de un terminal la salida es JSON y no hay mensajes de progreso. Si falla,
+la última línea de stderr es el error en JSON: `error.code`, `error.reason` con
+el motivo concreto (`KEY_HAS_DUPLICATES`, `PLAN_LIMIT_EXCEEDED`…) y
+`error.details`, que incluye el `loadId`.
 
 ## Uso con agentes
 
@@ -78,8 +203,10 @@ no se puede combinar con `--json`, `--quiet`, `--md` ni `--jq` (da un error de
 uso, código de salida 2, antes de tocar la red).
 
 Códigos de salida: `0` correcto · `1` error · `2` uso incorrecto ·
-`3` no autorizado · `4` no encontrado · `5` límite superado. Es el mismo
-contrato que documenta `skills/calliope/SKILL.md`.
+`3` no autorizado · `4` no encontrado · `5` límite superado ·
+`6` rechazado por los datos, la tabla o el plan · `7` se agotó `--timeout`
+(`6` y `7`, solo en `data push`). Es el mismo contrato que documenta
+`skills/calliope/SKILL.md`.
 
 ## Configuración
 

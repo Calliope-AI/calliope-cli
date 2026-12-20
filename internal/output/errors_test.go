@@ -249,3 +249,31 @@ func TestWriteErrorModoJSONNoEscapaHTML(t *testing.T) {
 		t.Errorf("el JSON escapó < o > como \\u003c/\\u003e: %q", output)
 	}
 }
+
+// Los códigos 6 y 7 son parte del contrato de `data push` con quien lo lanza
+// desde un cron: 6 no se reintenta hasta corregir algo, 7 sí.
+func TestCodigosDeSalidaDeLasCargas(t *testing.T) {
+	if got := CodeRejected.ExitCode(); got != 6 {
+		t.Errorf("CodeRejected = %d, se esperaba 6", got)
+	}
+	if got := CodeTimeout.ExitCode(); got != 7 {
+		t.Errorf("CodeTimeout = %d, se esperaba 7", got)
+	}
+}
+
+// Un script necesita distinguir KEY_MISMATCH de COLUMNS_MISSING sin leer el
+// texto, y los errores que no llevan motivo no deben cambiar de forma.
+func TestElEnvelopeDelErrorLlevaMotivoYDetallesSoloSiLosHay(t *testing.T) {
+	e := NewError(CodeRejected, "m", "h")
+	b, _ := json.Marshal(e.Envelope())
+	if want := `{"ok":false,"error":{"code":"REJECTED","message":"m","hint":"h"}}`; string(b) != want {
+		t.Errorf("sin motivo = %s, se esperaba %s", b, want)
+	}
+
+	e.Reason = "KEY_MISMATCH"
+	e.Details = map[string]any{"loadId": "l-1"}
+	b, _ = json.Marshal(e.Envelope())
+	if want := `{"ok":false,"error":{"code":"REJECTED","reason":"KEY_MISMATCH","message":"m","hint":"h","details":{"loadId":"l-1"}}}`; string(b) != want {
+		t.Errorf("con motivo = %s, se esperaba %s", b, want)
+	}
+}

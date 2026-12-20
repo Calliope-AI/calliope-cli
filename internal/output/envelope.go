@@ -14,9 +14,11 @@ type Breadcrumb struct {
 
 // Error es la representación serializable de un fallo.
 type Error struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	Hint    string `json:"hint,omitempty"`
+	Code    string         `json:"code"`
+	Reason  string         `json:"reason,omitempty"`
+	Message string         `json:"message"`
+	Hint    string         `json:"hint,omitempty"`
+	Details map[string]any `json:"details,omitempty"`
 }
 
 // Envelope es la forma de toda salida JSON del CLI.
