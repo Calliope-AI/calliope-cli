@@ -128,6 +128,32 @@ func TestSendSubeElFicheroComoMultipart(t *testing.T) {
 	}
 }
 
+// Los documentos se suben con el fichero como cuerpo, y cada reintento vuelve a
+// leerlo entero.
+func TestSendSubeElFicheroSinEnvoltura(t *testing.T) {
+	var intentos int
+	c := clienteDeSubida(t, Options{}, func(w http.ResponseWriter, r *http.Request) {
+		intentos++
+		b, _ := io.ReadAll(r.Body)
+		if string(b) != "# Título" || r.ContentLength != int64(len("# Título")) || r.Header.Get("Content-Type") != "text/markdown" {
+			t.Errorf("cuerpo=%q largo=%d tipo=%q", b, r.ContentLength, r.Header.Get("Content-Type"))
+		}
+		if intentos == 1 {
+			w.WriteHeader(503)
+			return
+		}
+		w.WriteHeader(204)
+	})
+	f := parteDe("a.md", "# Título")
+	f.ContentType = "text/markdown"
+	err := RetryPolicy{Retries: 1, Base: time.Millisecond, Max: time.Millisecond}.Do(context.Background(), func() error {
+		return c.UploadDocumentContent(context.Background(), "mi org", "d/1", *f)
+	})
+	if err != nil || intentos != 2 {
+		t.Errorf("err=%v intentos=%d", err, intentos)
+	}
+}
+
 // lento entrega n bytes con una pausa antes de cada uno.
 type lento struct {
 	n     int

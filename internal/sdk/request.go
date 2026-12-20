@@ -22,7 +22,7 @@ import (
 // streaming y distingue los fallos que merece la pena reintentar (RetryPolicy).
 // La usan los comandos que escriben; los de lectura siguen con Do.
 
-// Request es una petición de Send. Lleva Body (JSON), File (multipart) o nada.
+// Request es una petición de Send. Lleva Body (JSON), File (un fichero) o nada.
 type Request struct {
 	Method string
 	Path   string
@@ -32,11 +32,15 @@ type Request struct {
 
 // FilePart es un fichero que se sube en streaming. Open se llama en cada
 // intento, porque un reintento tiene que volver a leer desde el principio.
+//
+// Va en una envoltura multipart (Field y Name), salvo que tenga ContentType:
+// entonces el fichero es el cuerpo entero de la petición.
 type FilePart struct {
-	Field string
-	Name  string
-	Size  int64
-	Open  func() (io.ReadCloser, error)
+	Field       string
+	Name        string
+	ContentType string
+	Size        int64
+	Open        func() (io.ReadCloser, error)
 }
 
 // APIError es una respuesta de error del backend. Error() no incluye el texto
@@ -133,6 +137,10 @@ func (c *Client) Send(ctx context.Context, r Request, out any) error {
 			avance: func() { reloj.Reset(c.uploadStall) },
 			fin:    func() { reloj.Reset(c.uploadResponse) }}
 
+		if r.File.ContentType != "" {
+			cuerpo, largo, contentType = fichero, r.File.Size, r.File.ContentType
+			break
+		}
 		// La envoltura multipart se genera aparte para conocer el tamaño
 		// total de antemano: sin él se enviaría «chunked» y el servidor no
 		// podría rechazar un fichero demasiado grande antes de recibirlo.

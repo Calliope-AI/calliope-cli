@@ -22,8 +22,8 @@ import (
 // asevera comprobando que RunE sea nil.
 func TestDocsEsUnGrupoDeRecursos(t *testing.T) {
 	cmd := NewDocsCmd(appctx.Deps{})
-	if len(cmd.Commands()) != 3 {
-		t.Errorf("docs debe tener 3 subcomandos (list, show, search), tiene %d", len(cmd.Commands()))
+	if len(cmd.Commands()) != 4 {
+		t.Errorf("docs debe tener 4 subcomandos (add, list, show, search), tiene %d", len(cmd.Commands()))
 	}
 
 	var out bytes.Buffer

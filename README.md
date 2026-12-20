@@ -37,7 +37,7 @@ la sección de estado del proyecto más abajo.
 
 ## Comandos
 
-El CLI tiene 23 comandos, agrupados en `auth`, `orgs`, `config`, `data`,
+El CLI tiene 24 comandos, agrupados en `auth`, `orgs`, `config`, `data`,
 `docs`, `concepts` y `rules`, más los sueltos `ask`, `query`, `schema`, `doctor`,
 `skill` y `version`. `calliope <grupo> --help` lista los de cada grupo; la
 lista completa, con una línea de descripción por comando, vive en el skill
@@ -174,6 +174,64 @@ la última línea de stderr es el error en JSON: `error.code`, `error.reason` co
 el motivo concreto (`KEY_HAS_DUPLICATES`, `PLAN_LIMIT_EXCEEDED`…) y
 `error.details`, que incluye el `loadId`.
 
+## Subir documentos
+
+    calliope docs add manual.pdf --tag padron
+    calliope docs add ./documentacion/
+    calliope docs add ./documentacion/ --tag 2026,interno --discover
+
+Sube un documento, o todos los de una carpeta y sus subcarpetas, y espera a que
+Calliope termine de procesarlos. Al final lista los omitidos y los fallidos, con
+su motivo, y lo resume:
+
+    Subidos: 12. Ya existentes: 3. Omitidos: 1. Fallidos: 0.
+
+> **Los documentos enteros se suben a Calliope, y su contenido puede llegar al
+> modelo**: al procesarlos, al responder preguntas y al analizarlos con
+> `--discover`. No subas los que no deban salir de tu red.
+
+| Opción | Qué hace |
+|---|---|
+| `--tag a,b` | Etiquetas para todos los documentos, además de las de sus carpetas |
+| `--discover` | Analiza los documentos nuevos en busca de conceptos. **Consume créditos** |
+| `--timeout 30m` | Espera máxima **una vez subidos los ficheros**, incluido el análisis |
+
+**Ficheros.** PDF, DOCX, Markdown (`.md`, `.markdown`), TXT y HTML (`.html`,
+`.htm`); lo demás se lista como omitido. Lo oculto no se sube ni se lista. Un
+enlace simbólico solo se sube si lleva a un documento visible de la misma
+carpeta. El tamaño máximo lo fija el servidor (100 MB por defecto).
+
+**Las carpetas son etiquetas.** Con `docs add ./documentacion/`,
+`documentacion/manuales/padron.pdf` lleva la etiqueta `manuales`. Con varios
+niveles, una por nivel.
+
+**Repetir es seguro.** Un documento con el mismo contenido no se duplica: cuenta
+como ya existente y no es un error. Se le añaden las etiquetas que le falten y
+nunca se le quita ninguna. Si cambias el contenido de un fichero, se sube como un
+documento nuevo y el anterior sigue en Calliope.
+
+**Si algo falla.** Los demás documentos siguen, pero la salida no es `0`. Los
+códigos son los [mismos que en `data push`](#desde-un-cron), y también sirven
+para un cron. Si hay fallos de varias clases, sale antes el que se arregla
+repitiendo (`7`, `5` o `1`) que el que hay que corregir (`6` o `2`). Con
+`--json`, el resultado de cada ruta está en `data.files` o, si algo ha fallado,
+en `error.details.files`.
+
+### Descubrir conceptos
+
+`--discover` busca conceptos, sinónimos y definiciones. El resultado va a la
+**bandeja de Propuestas** de Calliope: nada cambia hasta que una persona lo
+valida.
+
+- **Consume créditos**, así que solo se hace si lo pides. No pregunta nada, para
+  poder usarlo en un cron: antes de empezar dice por stderr cuántos documentos
+  va a analizar.
+- Analiza solo los documentos **nuevos de esa ejecución**. Los ya existentes no,
+  para no pagarlos dos veces.
+- Si se acaban los créditos, para, dice cuántos faltan y sale con `6`. Los
+  documentos quedan subidos. Repetir el comando no analiza los que faltan: hazlo
+  en la ficha de cada documento, en Calliope.
+
 ## Uso con agentes
 
 El skill va **embebido en el binario**, así que nunca se desincroniza de la
@@ -209,8 +267,8 @@ uso, código de salida 2, antes de tocar la red).
 
 Códigos de salida: `0` correcto · `1` error · `2` uso incorrecto ·
 `3` no autorizado · `4` no encontrado · `5` límite superado ·
-`6` rechazado por los datos, la tabla o el plan · `7` se agotó `--timeout`
-(`6` y `7`, solo en `data push`). Es el mismo contrato que documenta
+`6` rechazado por los datos, el documento, la tabla, el plan o los créditos ·
+`7` se agotó `--timeout` (`6` y `7`, solo en `data push` y `docs add`). Es el mismo contrato que documenta
 `skills/calliope/SKILL.md`.
 
 ## Configuración

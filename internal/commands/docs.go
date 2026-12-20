@@ -17,12 +17,16 @@ import (
 // (exit 0); con un subcomando que no existe, un error de uso (exit 2): ver
 // groupRunE en args.go.
 func NewDocsCmd(d appctx.Deps) *cobra.Command {
+	return newDocsCmd(d, defaultDocsPacing())
+}
+
+func newDocsCmd(d appctx.Deps, ritmo docsPacing) *cobra.Command {
 	grupo := &cobra.Command{
 		Use:   "docs",
-		Short: "Consulta la documentación de la organización",
+		Short: "Consulta y sube la documentación de la organización",
 		RunE:  groupRunE,
 	}
-	grupo.AddCommand(newDocsListCmd(d), newDocsShowCmd(d), newDocsSearchCmd(d))
+	grupo.AddCommand(newDocsAddCmd(d, ritmo), newDocsListCmd(d), newDocsShowCmd(d), newDocsSearchCmd(d))
 	return grupo
 }
 

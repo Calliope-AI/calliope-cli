@@ -126,12 +126,7 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 			if len(peticion.NoSamples) > 0 {
 				fmt.Fprintln(d.Stderr, noSamplesNotice(peticion.NoSamples))
 			}
-			// .calliope/config.json viaja con el repositorio: si es quien
-			// decide dónde se escribe, quien lanza el comando debe verlo.
-			switch ctx.Cfg.Get(config.KeyOrg).Source {
-			case config.SourceProject, config.SourceRepo:
-				fmt.Fprintf(d.Stderr, "Aviso: se sube a la organización %q, fijada en el .calliope/config.json de este proyecto. Para elegir otra: --org <nombre>\n", ctx.Org)
-			}
+			avisaOrgDelProyecto(ctx)
 
 			// La primera señal cancela con orden; al soltarla, una segunda
 			// termina el proceso en el acto.
@@ -159,6 +154,16 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 	fl.Var(newColumnas(&f.allowSamples), "allow-samples", "columnas que dejan de estar en --no-samples")
 	fl.DurationVar(&f.timeout, "timeout", 30*time.Minute, "espera máxima una vez subidos los ficheros")
 	return cmd
+}
+
+// avisaOrgDelProyecto dice a qué organización se sube cuando la elige el
+// .calliope/config.json del proyecto: ese fichero viaja con el repositorio, y
+// si es quien decide dónde se escribe, quien lanza el comando debe verlo.
+func avisaOrgDelProyecto(ctx *appctx.Context) {
+	switch ctx.Cfg.Get(config.KeyOrg).Source {
+	case config.SourceProject, config.SourceRepo:
+		fmt.Fprintf(ctx.Deps.Stderr, "Aviso: se sube a la organización %q, fijada en el .calliope/config.json de este proyecto. Para elegir otra: --org <nombre>\n", ctx.Org)
+	}
 }
 
 func noSamplesNotice(columnas []string) string {
