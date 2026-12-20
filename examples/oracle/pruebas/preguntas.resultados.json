@@ -1,0 +1,235 @@
+[
+  {
+    "pregunta": "¿Cuánto hemos facturado en total con los pedidos completados?",
+    "resultado": [
+      {
+        "facturacion": "299889.62"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuáles son los 5 productos que más ingresos han generado en pedidos completados?",
+    "resultado": [
+      {
+        "producto": "Girl's Trousers (Red)",
+        "ingresos": "15520.64"
+      },
+      {
+        "producto": "Girl's Hoodie (White)",
+        "ingresos": "13893.75"
+      },
+      {
+        "producto": "Women's Trousers (Blue)",
+        "ingresos": "11936.16"
+      },
+      {
+        "producto": "Boy's Coat (Blue)",
+        "ingresos": "10815.61"
+      },
+      {
+        "producto": "Girl's Pyjamas (White)",
+        "ingresos": "10811.88"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuántos pedidos hay en cada estado?",
+    "resultado": [
+      {
+        "estado": "CANCELLED",
+        "pedidos": "35"
+      },
+      {
+        "estado": "COMPLETE",
+        "pedidos": "1892"
+      },
+      {
+        "estado": "REFUNDED",
+        "pedidos": "23"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuántos pedidos se hicieron cada mes?",
+    "resultado": [
+      {
+        "mes": "2021-02",
+        "pedidos": "18"
+      },
+      {
+        "mes": "2021-03",
+        "pedidos": "73"
+      },
+      {
+        "mes": "2021-04",
+        "pedidos": "114"
+      },
+      {
+        "mes": "2021-05",
+        "pedidos": "112"
+      },
+      {
+        "mes": "2021-06",
+        "pedidos": "126"
+      },
+      {
+        "mes": "2021-07",
+        "pedidos": "123"
+      },
+      {
+        "mes": "2021-08",
+        "pedidos": "146"
+      },
+      {
+        "mes": "2021-09",
+        "pedidos": "161"
+      },
+      {
+        "mes": "2021-10",
+        "pedidos": "172"
+      },
+      {
+        "mes": "2021-11",
+        "pedidos": "155"
+      },
+      {
+        "mes": "2021-12",
+        "pedidos": "191"
+      },
+      {
+        "mes": "2022-01",
+        "pedidos": "215"
+      },
+      {
+        "mes": "2022-02",
+        "pedidos": "155"
+      },
+      {
+        "mes": "2022-03",
+        "pedidos": "154"
+      },
+      {
+        "mes": "2022-04",
+        "pedidos": "35"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Qué 5 tiendas han hecho más pedidos, sin contar los cancelados ni los reembolsados?",
+    "resultado": [
+      {
+        "tienda": "Online",
+        "pedidos": "1312"
+      },
+      {
+        "tienda": "New Dehli",
+        "pedidos": "33"
+      },
+      {
+        "tienda": "Mumbai",
+        "pedidos": "30"
+      },
+      {
+        "tienda": "Seattle",
+        "pedidos": "29"
+      },
+      {
+        "tienda": "New York City",
+        "pedidos": "28"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuántos clientes han hecho más de 5 pedidos?",
+    "resultado": [
+      {
+        "clientes": "148"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuál es el importe medio de un pedido completado?",
+    "resultado": [
+      {
+        "importe_medio": "158.5"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuál es el salario medio de cada departamento que tiene empleados?",
+    "resultado": [
+      {
+        "departamento": "Accounting",
+        "salario_medio": "10154"
+      },
+      {
+        "departamento": "Administration",
+        "salario_medio": "4400"
+      },
+      {
+        "departamento": "Executive",
+        "salario_medio": "19333.33"
+      },
+      {
+        "departamento": "Finance",
+        "salario_medio": "8601.33"
+      },
+      {
+        "departamento": "Human Resources",
+        "salario_medio": "6500"
+      },
+      {
+        "departamento": "IT",
+        "salario_medio": "5760"
+      },
+      {
+        "departamento": "Marketing",
+        "salario_medio": "9500"
+      },
+      {
+        "departamento": "Public Relations",
+        "salario_medio": "10000"
+      },
+      {
+        "departamento": "Purchasing",
+        "salario_medio": "4150"
+      },
+      {
+        "departamento": "Sales",
+        "salario_medio": "8955.88"
+      },
+      {
+        "departamento": "Shipping",
+        "salario_medio": "3475.56"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Cuántos empleados trabajan en cada región?",
+    "resultado": [
+      {
+        "region": "Americas",
+        "empleados": "70"
+      },
+      {
+        "region": "Europe",
+        "empleados": "36"
+      }
+    ]
+  },
+  {
+    "pregunta": "¿Qué empleados cobran más que su jefe directo?",
+    "resultado": [
+      {
+        "empleado": "Ellen Abel",
+        "salario": "11000",
+        "salario_jefe": "10500"
+      },
+      {
+        "empleado": "Lisa Ozer",
+        "salario": "11500",
+        "salario_jefe": "11000"
+      }
+    ]
+  }
+]
