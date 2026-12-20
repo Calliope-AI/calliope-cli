@@ -71,6 +71,12 @@ Columnas con datos personales (--no-samples):
   y llegan al modelo. Si no quieres ese riesgo, no subas la columna:
   quítala del fichero antes de subirlo.
 
+Listas de columnas (--key, --no-samples, --allow-samples):
+  Se separan con comas. Un nombre con comas o comillas va entre comillas
+  dobles, con cada comilla suya escrita dos veces; en la shell, la lista
+  entera entre comillas simples:
+    --no-samples 'dni,"nombre, completo","dice ""hola"""'
+
 Códigos de salida:
   0  cargado, o nada que hacer
   1  fallo temporal, desconocido o interrumpido: vuelve a lanzarlo
@@ -141,16 +147,16 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return ctx.Render(pushResult(carga, d.Stderr))
+			return ctx.Render(pushResult(carga, f.mode, d.Stderr))
 		},
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&f.table, "table", "", "tabla de destino; si no existe, se crea (obligatorio)")
 	fl.StringVar(&f.mode, "mode", "", "append, upsert o replace (obligatorio)")
-	fl.StringSliceVar(&f.key, "key", nil, "columnas que identifican cada fila; se recuerdan. Con replace, \"\" olvida la clave guardada")
+	fl.Var(newColumnas(&f.key), "key", "columnas que identifican cada fila; se recuerdan. Con replace, \"\" olvida la clave guardada")
 	fl.StringVar(&f.datasource, "datasource", "", "origen de datos que agrupa la tabla (por defecto, el mismo que las subidas de la web)")
-	fl.StringSliceVar(&f.noSamples, "no-samples", nil, "columnas de las que Calliope no guarda ni envía ejemplos. Se suben igual: si una consulta las lee, sus valores llegan al modelo. Se recuerdan")
-	fl.StringSliceVar(&f.allowSamples, "allow-samples", nil, "columnas que dejan de estar en --no-samples")
+	fl.Var(newColumnas(&f.noSamples), "no-samples", "columnas de las que Calliope no guarda ni envía ejemplos. Se suben igual: si una consulta las lee, sus valores llegan al modelo. Se recuerdan")
+	fl.Var(newColumnas(&f.allowSamples), "allow-samples", "columnas que dejan de estar en --no-samples")
 	fl.DurationVar(&f.timeout, "timeout", 30*time.Minute, "espera máxima una vez subidos los ficheros")
 	return cmd
 }
@@ -485,9 +491,9 @@ func fileProblem(f *pushFile, err error) error {
 // pista es un comando, y el nombre viene del servidor.
 var identificadorSQL = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
 
-func pushResult(l *sdk.DataLoad, avisos io.Writer) presenter.Result {
+func pushResult(l *sdk.DataLoad, modo string, avisos io.Writer) presenter.Result {
 	tabla := sinControl(l.Table)
-	resumen := pushSummary(tabla, l)
+	resumen := pushSummary(tabla, modo, l)
 	texto := func(w io.Writer) error {
 		for _, a := range l.Warnings {
 			if a.Message != "" {
@@ -511,17 +517,22 @@ func pushResult(l *sdk.DataLoad, avisos io.Writer) presenter.Result {
 	}
 }
 
-func pushSummary(tabla string, l *sdk.DataLoad) string {
+// pushSummary resume la carga. Solo upsert distingue las filas nuevas de las
+// actualizadas: en append y replace todas entran como nuevas.
+func pushSummary(tabla, modo string, l *sdk.DataLoad) string {
 	r := l.Result
 	if l.Status == sdk.LoadNoChanges {
 		return fmt.Sprintf("%s: nada que hacer. Total: %d.", tabla, r.RowsTotal)
+	}
+	recibidas := pluralize(int(r.RowsReceived), "fila recibida", "filas recibidas")
+	if modo != "upsert" {
+		return fmt.Sprintf("%s: %s. Total: %d.", tabla, recibidas, r.RowsTotal)
 	}
 	detalle := pluralize(int(r.RowsInserted), "nueva", "nuevas")
 	if r.RowsUpdated != nil {
 		detalle += ", " + pluralize(int(*r.RowsUpdated), "actualizada", "actualizadas")
 	}
-	return fmt.Sprintf("%s: %s (%s). Total: %d.", tabla,
-		pluralize(int(r.RowsReceived), "fila recibida", "filas recibidas"), detalle, r.RowsTotal)
+	return fmt.Sprintf("%s: %s (%s). Total: %d.", tabla, recibidas, detalle, r.RowsTotal)
 }
 
 // pushExtras son las líneas que solo salen si hay algo que contar.

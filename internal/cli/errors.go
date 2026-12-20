@@ -41,6 +41,15 @@ func flagError(cmd *cobra.Command, err error) error {
 			fmt.Sprintf("Flag desconocido: %s.", literal),
 			"Consulta los flags disponibles con: "+cmd.CommandPath()+" --help")
 	}
+	// Un valor que la propia opción rechaza con un error ya explicado: se le
+	// añade el nombre de la opción.
+	var invalido *pflag.InvalidValueError
+	var propio *output.CLIError
+	if errors.As(err, &invalido) && errors.As(err, &propio) {
+		e := *propio
+		e.Message = "--" + invalido.GetFlag().Name + ": " + e.Message
+		return &e
+	}
 	return output.NewError(output.CodeUsage,
 		fmt.Sprintf("Flag inválido: %v.", err),
 		"Consulta los flags disponibles con: "+cmd.CommandPath()+" --help")

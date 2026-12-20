@@ -74,6 +74,10 @@ El nombre que aparece ahí es el que se usa en SQL; puede no ser igual que el de
 | `--allow-samples a` | Deshace `--no-samples` para esas columnas |
 | `--timeout 30m` | Espera máxima **una vez subidos los ficheros**. La subida no tiene límite mientras avance |
 
+Las listas de columnas se separan con comas. Un nombre con comas o comillas va
+entre comillas dobles, con cada comilla suya escrita dos veces:
+`--no-samples 'dni,"nombre, completo","dice ""hola"""'`.
+
 **Ficheros.** Parquet, CSV con cabecera, `.csv.gz` y `.csv.zst`; hasta 1000 por
 carga y 5 GB cada uno. De una carpeta se suben los ficheros admitidos de su
 primer nivel, por orden de nombre. Las subcarpetas no se recorren, una carga no

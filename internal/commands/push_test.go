@@ -131,28 +131,77 @@ func TestPushDistingueClaveOmitidaDeClaveVacia(t *testing.T) {
 
 func TestPushTextoSegunElResultado(t *testing.T) {
 	casos := map[string]struct{ cuerpo, want string }{
+		"replace o append, aunque el servidor dé 0 actualizadas": {
+			`{"loadId":"load-1","status":"COMPLETED","table":"erp.f","result":{"rowsReceived":20,"rowsInserted":20,"rowsUpdated":0,"rowsTotal":20}}`,
+			"erp.f: 20 filas recibidas. Total: 20.\n"},
 		"nada que hacer": {
 			`{"loadId":"load-1","status":"NO_CHANGES","table":"erp.facturas","result":{"rowsReceived":0,"rowsTotal":45200}}`,
 			"erp.facturas: nada que hacer. Total: 45200.\n"},
 		"sin actualizadas fuera de upsert": {
 			`{"loadId":"load-1","status":"COMPLETED","table":"erp.f","result":{"rowsReceived":1,"rowsInserted":1,"rowsTotal":1}}`,
-			"erp.f: 1 fila recibida (1 nueva). Total: 1.\n"},
+			"erp.f: 1 fila recibida. Total: 1.\n"},
 		"columnas y ficheros omitidos": {
 			`{"loadId":"load-1","status":"COMPLETED","table":"erp.f","result":{"rowsReceived":2,"rowsInserted":2,"rowsTotal":3,"filesSkipped":1,"columnsAdded":["canal"],"columnsRemoved":["a","b"]}}`,
-			"erp.f: 2 filas recibidas (2 nuevas). Total: 3.\n1 fichero omitido: su contenido ya estaba cargado.\nColumnas añadidas: canal.\nColumnas eliminadas: a, b.\n"},
+			"erp.f: 2 filas recibidas. Total: 3.\n1 fichero omitido: su contenido ya estaba cargado.\nColumnas añadidas: canal.\nColumnas eliminadas: a, b.\n"},
 		"columnas ampliadas": {
 			`{"loadId":"load-1","status":"COMPLETED","table":"erp.f","result":{"rowsReceived":2,"rowsInserted":2,"rowsTotal":3,"columnsWidened":[{"column":"importe","from":"DECIMAL(10,2)","to":"DECIMAL(12,2)"},{"column":"n","from":"INTEGER","to":"BIGINT"}]}}`,
-			"erp.f: 2 filas recibidas (2 nuevas). Total: 3.\nColumnas ampliadas: importe (de DECIMAL(10,2) a DECIMAL(12,2)), n (de INTEGER a BIGINT).\n"},
+			"erp.f: 2 filas recibidas. Total: 3.\nColumnas ampliadas: importe (de DECIMAL(10,2) a DECIMAL(12,2)), n (de INTEGER a BIGINT).\n"},
 	}
 	for nombre, caso := range casos {
-		t.Run(nombre, func(t *testing.T) {
-			s := nuevoServidorDeCargas(t)
-			s.estados = []string{caso.cuerpo}
-			r := push(t, s, csv1(t), "--table", "f", "--mode", "append")
-			if r.err != nil || r.out != caso.want {
-				t.Errorf("salida = %q (%v), se esperaba %q", r.out, r.err, caso.want)
-			}
-		})
+		for _, modo := range []string{"append", "replace"} {
+			t.Run(nombre+"/"+modo, func(t *testing.T) {
+				s := nuevoServidorDeCargas(t)
+				s.estados = []string{caso.cuerpo}
+				r := push(t, s, csv1(t), "--table", "f", "--mode", modo)
+				if r.err != nil || r.out != caso.want {
+					t.Errorf("salida = %q (%v), se esperaba %q", r.out, r.err, caso.want)
+				}
+			})
+		}
+	}
+	// En upsert sí se distinguen las nuevas de las actualizadas.
+	s := nuevoServidorDeCargas(t)
+	s.estados = []string{`{"loadId":"load-1","status":"COMPLETED","table":"erp.f","result":{"rowsReceived":1,"rowsInserted":1,"rowsTotal":1}}`}
+	if r := push(t, s, csv1(t), "--table", "f", "--mode", "upsert", "--key", "id"); r.out != "erp.f: 1 fila recibida (1 nueva). Total: 1.\n" {
+		t.Errorf("upsert: salida = %q (%v)", r.out, r.err)
+	}
+}
+
+// Las listas de columnas son CSV: la coma separa, y un nombre con comas o
+// comillas va entre comillas dobles, con las suyas duplicadas.
+func TestPushListasDeColumnasConComasYComillas(t *testing.T) {
+	s := nuevoServidorDeCargas(t)
+	r := push(t, s, csv1(t), "--table", "f", "--mode", "upsert",
+		"--key", "id", "--key", `"linea, n"`,
+		"--no-samples", `dni,"nombre ""raro""; -- ñ"`, "--allow-samples", ` ciudad `)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	for campo, want := range map[string]string{
+		"key": `["id","linea, n"]`, "noSamples": `["dni","nombre \"raro\"; -- ñ"]`, "allowSamples": `["ciudad"]`,
+	} {
+		if got := string(s.apertura[campo]); got != want {
+			t.Errorf("%s = %s, se esperaba %s", campo, got, want)
+		}
+	}
+
+	for _, flag := range []string{"--key", "--no-samples", "--allow-samples"} {
+		s := nuevoServidorDeCargas(t)
+		e := push(t, s, csv1(t), "--table", "f", "--mode", "upsert", flag, `nombre "raro"`).cli(t)
+		if e.ExitCode() != 2 || s.secuencia() != "" {
+			t.Errorf("%s: salida %d, pasos %q", flag, e.ExitCode(), s.secuencia())
+		}
+		if strings.Contains(e.Message, "bare") || !strings.Contains(e.Message, "comillas") || !strings.Contains(e.Hint, `""`) {
+			t.Errorf("%s: mensaje %q, pista %q", flag, e.Message, e.Hint)
+		}
+	}
+}
+
+func TestPushLaAyudaExplicaLasComillas(t *testing.T) {
+	for _, x := range []string{"comas o comillas", `--no-samples 'dni,"nombre, completo","dice ""hola"""'`} {
+		if !strings.Contains(pushLong, x) {
+			t.Errorf("la ayuda no dice %q", x)
+		}
 	}
 }
 
