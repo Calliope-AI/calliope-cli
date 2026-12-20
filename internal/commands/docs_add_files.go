@@ -99,6 +99,16 @@ func collectDocs(ruta string, tags []string) ([]*docEntry, error) {
 			return nil, output.NewError(output.CodeUsage, fmt.Sprintf("%q no tiene un formato admitido.", ruta),
 				"Formatos admitidos: "+documentosAdmitidos+". Para tablas (CSV, Parquet), usa: calliope data push")
 		}
+		// Un enlace nombrado a propósito se sigue, pero no puede disfrazar de
+		// documento un fichero que no lo es.
+		if l, err := os.Lstat(ruta); err == nil && l.Mode()&os.ModeSymlink != 0 {
+			destino, err := filepath.EvalSymlinks(ruta)
+			if err != nil || oculto(filepath.Base(destino)) || documentMime(destino) != documentMime(ruta) {
+				return nil, output.NewError(output.CodeUsage,
+					fmt.Sprintf("%q es un enlace a un fichero oculto o de otro formato.", ruta),
+					"Si quieres subir ese fichero, indica su ruta real.")
+			}
+		}
 		return []*docEntry{newDocEntry(filepath.Base(ruta), ruta, info, tags)}, nil
 	}
 

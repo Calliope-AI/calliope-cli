@@ -169,6 +169,30 @@ func TestDocsAddEnlaces(t *testing.T) {
 	}
 }
 
+// Un enlace nombrado a propósito se sigue, aunque salga de su carpeta, pero no
+// puede hacer pasar por documento un fichero oculto o de otro formato.
+func TestDocsAddUnSoloFicheroQueEsUnEnlace(t *testing.T) {
+	dir := carpeta(t, "real.md", "x", "clave", "inventada", ".oculto.md", "y")
+	for destino, sube := range map[string]bool{"real.md": true, "clave": false, ".oculto.md": false} {
+		t.Run(destino, func(t *testing.T) {
+			enlace := filepath.Join(t.TempDir(), "notas.md")
+			enlaza(t, filepath.Join(dir, destino), enlace)
+			s := nuevoServidorDeDocs(t)
+			r := docsAdd(t, s, enlace)
+			if sube {
+				if r.err != nil || s.vivos() != 1 {
+					t.Errorf("err=%v vivos=%d", r.err, s.vivos())
+				}
+				return
+			}
+			if r.err == nil || len(s.pasos) != 0 {
+				t.Fatalf("err=%v pasos=%v", r.err, s.pasos)
+			}
+			esperaSalida(t, r, output.CodeUsage)
+		})
+	}
+}
+
 func TestDocsAddUsoIncorrectoNoTocaLaRed(t *testing.T) {
 	buena := carpeta(t, "a.md", "x")
 	for nombre, args := range map[string][]string{
