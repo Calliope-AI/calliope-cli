@@ -1,0 +1,39 @@
+# Qué tablas se cargan y cómo. Cópialo como tablas.toml y adáptalo.
+# Aquí NO van usuarios ni contraseñas: se leen de variables de entorno (ver README).
+
+[general]
+# Data source de Calliope donde quedan las tablas. Si se quita, «default-uploads».
+datasource = "erp"
+# Cuánto espera cada subida antes de rendirse (código 7).
+timeout = "30m"
+# Avance y ficheros temporales. Relativa a este fichero. No la borres: ver README.
+carpeta_trabajo = "trabajo"
+# Cuánto se solapa cada carga con la anterior. Cubre transacciones largas y el cambio de hora.
+margen_minutos = 70
+
+
+# Tabla maestra pequeña: se envía entera cada vez. Recoge también los borrados.
+[[tablas]]
+origen = "ERP.PROVINCIAS"
+modo = "replace"
+clave = ["COD_PROVINCIA"]
+# Los NUMBER sin precisión se envían con 6 decimales. Si son identificadores, dilo aquí.
+tipos = { COD_PROVINCIA = "entero" }
+
+
+# Tabla grande con altas y cambios: solo se extrae lo modificado desde la última carga.
+[[tablas]]
+origen = "ERP.CIUDADANOS"
+destino = "ciudadanos"                     # nombre en Calliope; por defecto, el de Oracle
+modo = "upsert"
+clave = ["ID_CIUDADANO"]
+columna_fecha = "FECHA_MODIFICACION"       # debe cambiar con CADA modificación de la fila
+no_extraer = ["DNI", "OBSERVACIONES"]      # nunca salen de Oracle
+subir_sin_ejemplos = ["NOMBRE", "EMAIL"]   # SÍ se suben; el chat puede leer sus valores
+
+
+# Registro que nunca cambia: solo se añaden las filas nuevas.
+[[tablas]]
+origen = "ERP.LOG_ACCESOS"
+modo = "append"
+columna_fecha = "FECHA_HORA"

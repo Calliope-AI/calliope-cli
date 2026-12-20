@@ -1,0 +1,101 @@
+# Configuración de las pruebas: todas las tablas de HR, CO y LAB.
+[general]
+datasource = "plantilla_pruebas"
+timeout = "10m"
+
+[[tablas]]
+origen = "HR.REGIONS"
+modo = "replace"
+clave = ["REGION_ID"]
+tipos = { REGION_ID = "entero" }
+
+[[tablas]]
+origen = "HR.COUNTRIES"
+modo = "replace"
+clave = ["COUNTRY_ID"]
+tipos = { REGION_ID = "entero" }
+
+[[tablas]]
+origen = "HR.LOCATIONS"
+modo = "replace"
+clave = ["LOCATION_ID"]
+
+[[tablas]]
+origen = "HR.DEPARTMENTS"
+modo = "replace"
+clave = ["DEPARTMENT_ID"]
+
+[[tablas]]
+origen = "HR.JOBS"
+modo = "replace"
+clave = ["JOB_ID"]
+
+[[tablas]]
+origen = "HR.EMPLOYEES"
+modo = "replace"
+clave = ["EMPLOYEE_ID"]
+subir_sin_ejemplos = ["EMAIL", "PHONE_NUMBER"]
+
+[[tablas]]
+origen = "HR.JOB_HISTORY"
+modo = "replace"
+clave = ["EMPLOYEE_ID", "START_DATE"]
+
+[[tablas]]
+origen = "CO.CUSTOMERS"
+modo = "replace"
+clave = ["CUSTOMER_ID"]
+subir_sin_ejemplos = ["EMAIL_ADDRESS", "FULL_NAME"]
+
+[[tablas]]
+origen = "CO.STORES"
+modo = "replace"
+clave = ["STORE_ID"]
+
+[[tablas]]
+origen = "CO.PRODUCTS"
+modo = "replace"
+clave = ["PRODUCT_ID"]
+
+[[tablas]]
+origen = "CO.ORDERS"
+modo = "upsert"
+clave = ["ORDER_ID"]
+columna_fecha = "ORDER_TMS"
+
+[[tablas]]
+origen = "CO.SHIPMENTS"
+modo = "replace"
+clave = ["SHIPMENT_ID"]
+
+[[tablas]]
+origen = "CO.ORDER_ITEMS"
+modo = "replace"
+clave = ["ORDER_ID", "LINE_ITEM_ID"]
+
+[[tablas]]
+origen = "CO.INVENTORY"
+modo = "replace"
+clave = ["INVENTORY_ID"]
+
+[[tablas]]
+origen = "LAB.CLIENTES"
+modo = "upsert"
+clave = ["ID"]
+columna_fecha = "MODIFICADO"
+no_extraer = ["DNI"]
+subir_sin_ejemplos = ["EMAIL", "NOMBRE"]
+
+[[tablas]]
+origen = "LAB.MOVIMIENTOS"
+modo = "append"
+columna_fecha = "FECHA"
+
+[[tablas]]
+origen = "LAB.TARIFAS"
+modo = "replace"
+clave = ["ID"]
+
+[[tablas]]
+origen = "LAB.TIPOS"
+modo = "replace"

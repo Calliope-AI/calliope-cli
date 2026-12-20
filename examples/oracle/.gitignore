@@ -1,0 +1,7 @@
+tablas.toml
+trabajo/
+resultados/
+.venv/
+__pycache__/
+.pytest_cache/
+*.env

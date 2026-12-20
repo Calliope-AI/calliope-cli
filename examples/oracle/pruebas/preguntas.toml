@@ -1,0 +1,83 @@
+# Diez preguntas de negocio sobre los esquemas de ejemplo HR y CO de Oracle, escritas antes de
+# probar Calliope. El SQL es de Oracle. Los resultados están en preguntas.resultados.json y se
+# generan con: python pruebas/preguntas.py
+# «ordenada» indica que el orden de las filas es parte de la respuesta.
+
+[[preguntas]]
+pregunta = "¿Cuánto hemos facturado en total con los pedidos completados?"
+sql = """
+SELECT SUM(oi.quantity * oi.unit_price) AS facturacion
+FROM co.orders o JOIN co.order_items oi ON oi.order_id = o.order_id
+WHERE o.order_status = 'COMPLETE'"""
+
+[[preguntas]]
+pregunta = "¿Cuáles son los 5 productos que más ingresos han generado en pedidos completados?"
+ordenada = true
+sql = """
+SELECT p.product_name AS producto, SUM(oi.quantity * oi.unit_price) AS ingresos
+FROM co.orders o
+JOIN co.order_items oi ON oi.order_id = o.order_id
+JOIN co.products p ON p.product_id = oi.product_id
+WHERE o.order_status = 'COMPLETE'
+GROUP BY p.product_name ORDER BY ingresos DESC, producto FETCH FIRST 5 ROWS ONLY"""
+
+[[preguntas]]
+pregunta = "¿Cuántos pedidos hay en cada estado?"
+sql = """
+SELECT order_status AS estado, COUNT(*) AS pedidos FROM co.orders
+GROUP BY order_status ORDER BY estado"""
+
+[[preguntas]]
+pregunta = "¿Cuántos pedidos se hicieron cada mes?"
+ordenada = true
+sql = """
+SELECT TO_CHAR(order_tms, 'YYYY-MM') AS mes, COUNT(*) AS pedidos FROM co.orders
+GROUP BY TO_CHAR(order_tms, 'YYYY-MM') ORDER BY mes"""
+
+[[preguntas]]
+pregunta = "¿Qué 5 tiendas han hecho más pedidos, sin contar los cancelados ni los reembolsados?"
+ordenada = true
+sql = """
+SELECT s.store_name AS tienda, COUNT(*) AS pedidos
+FROM co.orders o JOIN co.stores s ON s.store_id = o.store_id
+WHERE o.order_status NOT IN ('CANCELLED', 'REFUNDED')
+GROUP BY s.store_name ORDER BY pedidos DESC, tienda FETCH FIRST 5 ROWS ONLY"""
+
+[[preguntas]]
+pregunta = "¿Cuántos clientes han hecho más de 5 pedidos?"
+sql = """
+SELECT COUNT(*) AS clientes FROM (
+  SELECT customer_id FROM co.orders GROUP BY customer_id HAVING COUNT(*) > 5)"""
+
+[[preguntas]]
+pregunta = "¿Cuál es el importe medio de un pedido completado?"
+sql = """
+SELECT ROUND(AVG(total), 2) AS importe_medio FROM (
+  SELECT o.order_id, SUM(oi.quantity * oi.unit_price) AS total
+  FROM co.orders o JOIN co.order_items oi ON oi.order_id = o.order_id
+  WHERE o.order_status = 'COMPLETE' GROUP BY o.order_id)"""
+
+[[preguntas]]
+pregunta = "¿Cuál es el salario medio de cada departamento que tiene empleados?"
+sql = """
+SELECT d.department_name AS departamento, ROUND(AVG(e.salary), 2) AS salario_medio
+FROM hr.employees e JOIN hr.departments d ON d.department_id = e.department_id
+GROUP BY d.department_name ORDER BY departamento"""
+
+[[preguntas]]
+pregunta = "¿Cuántos empleados trabajan en cada región?"
+sql = """
+SELECT r.region_name AS region, COUNT(*) AS empleados
+FROM hr.employees e
+JOIN hr.departments d ON d.department_id = e.department_id
+JOIN hr.locations l ON l.location_id = d.location_id
+JOIN hr.countries c ON c.country_id = l.country_id
+JOIN hr.regions r ON r.region_id = c.region_id
+GROUP BY r.region_name ORDER BY region"""
+
+[[preguntas]]
+pregunta = "¿Qué empleados cobran más que su jefe directo?"
+sql = """
+SELECT e.first_name || ' ' || e.last_name AS empleado, e.salary AS salario, j.salary AS salario_jefe
+FROM hr.employees e JOIN hr.employees j ON j.employee_id = e.manager_id
+WHERE e.salary > j.salary ORDER BY empleado"""
