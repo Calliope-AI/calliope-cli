@@ -26,6 +26,12 @@ type Options struct {
 	Timeout    time.Duration
 	UserAgent  string
 	HTTPClient *http.Client
+
+	// UploadStallTimeout corta una subida que deja de avanzar y
+	// UploadResponseTimeout, la espera de la respuesta una vez enviado el
+	// fichero. Solo afectan a Send con File; 0 usa el valor por defecto.
+	UploadStallTimeout    time.Duration
+	UploadResponseTimeout time.Duration
 }
 
 // Client habla con Calliope Data.
@@ -34,16 +40,20 @@ type Client struct {
 	cred    auth.Credential
 	http    *http.Client
 	ua      string
+
+	// send es el cliente de Send: sin límite de tiempo global, que cortaría
+	// las subidas largas. Cada petición lleva el suyo.
+	send           *http.Client
+	timeout        time.Duration
+	uploadStall    time.Duration
+	uploadResponse time.Duration
 }
 
 // New construye un cliente. Si no se da HTTPClient, se crea uno con el timeout.
 func New(opts Options) *Client {
+	t := orDefault(opts.Timeout, 60*time.Second)
 	hc := opts.HTTPClient
 	if hc == nil {
-		t := opts.Timeout
-		if t == 0 {
-			t = 60 * time.Second
-		}
 		hc = &http.Client{Timeout: t}
 	}
 	ua := opts.UserAgent
@@ -55,7 +65,23 @@ func New(opts Options) *Client {
 		cred:    opts.Credential,
 		http:    hc,
 		ua:      ua,
+		send: &http.Client{
+			Transport: hc.Transport,
+			// Al seguir una redirección a otro servidor, net/http retira
+			// Authorization pero no X-API-Key: la clave acabaría fuera.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		timeout:        t,
+		uploadStall:    orDefault(opts.UploadStallTimeout, 2*time.Minute),
+		uploadResponse: orDefault(opts.UploadResponseTimeout, 15*time.Minute),
 	}
+}
+
+func orDefault(d, def time.Duration) time.Duration {
+	if d <= 0 {
+		return def
+	}
+	return d
 }
 
 // OrgPath construye una ruta con el scope de organización. El nombre se
@@ -80,23 +106,13 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 		cuerpo = bytes.NewReader(b)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, cuerpo)
-	if err != nil {
-		// Un error aquí es casi siempre una URL base mal formada (p. ej. con
-		// un carácter de control), no un problema de red: se traduce igual
-		// que los errores de mapStatus/transportError, en vez de dejar pasar
-		// el err.Error() crudo de net/url, que sale en inglés y filtra un
-		// detalle interno de la librería estándar en vez de una acción.
-		return output.NewError(output.CodeGeneric,
-			"No se pudo construir la solicitud a Calliope Data.",
-			"Comprueba la URL del backend con: calliope config list")
-	}
-	k, v := c.cred.Header()
-	req.Header.Set(k, v)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", c.ua)
+	contentType := ""
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		contentType = "application/json"
+	}
+	req, err := c.newRequest(ctx, method, path, cuerpo, contentType)
+	if err != nil {
+		return err
 	}
 
 	resp, err := c.http.Do(req)
@@ -130,6 +146,29 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 			"Comprueba la conectividad y la versión del backend con: calliope doctor")
 	}
 	return nil
+}
+
+// newRequest construye una petición con la credencial y las cabeceras comunes.
+func (c *Client) newRequest(ctx context.Context, method, path string, cuerpo io.Reader, contentType string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, cuerpo)
+	if err != nil {
+		// Un error aquí es casi siempre una URL base mal formada (p. ej. con
+		// un carácter de control), no un problema de red: se traduce igual
+		// que los errores de mapStatus/transportError, en vez de dejar pasar
+		// el err.Error() crudo de net/url, que sale en inglés y filtra un
+		// detalle interno de la librería estándar en vez de una acción.
+		return nil, output.NewError(output.CodeGeneric,
+			"No se pudo construir la solicitud a Calliope Data.",
+			"Comprueba la URL del backend con: calliope config list")
+	}
+	k, v := c.cred.Header()
+	req.Header.Set(k, v)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.ua)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	return req, nil
 }
 
 // mapStatus traduce el status a un error limpio, sin cuerpo del backend.

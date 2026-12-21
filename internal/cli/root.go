@@ -39,6 +39,7 @@ func NewRootCmd(d appctx.Deps) *cobra.Command {
 		commands.NewOrgsCmd(d),
 		commands.NewConfigCmd(d),
 		commands.NewAskCmd(d),
+		commands.NewDataCmd(d),
 		commands.NewDocsCmd(d),
 		commands.NewConceptsCmd(d),
 		commands.NewRulesCmd(d),
