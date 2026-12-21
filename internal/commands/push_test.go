@@ -197,6 +197,16 @@ func TestPushListasDeColumnasConComasYComillas(t *testing.T) {
 	}
 }
 
+// Cada columna del aviso va entre comillas: «a,b» es una sola.
+func TestPushAvisoDeNoSamplesConComillas(t *testing.T) {
+	s := nuevoServidorDeCargas(t)
+	r := push(t, s, csv1(t), "--table", "f", "--mode", "append", "--no-samples", `"a,b","dice ""hola""",dni`)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	contiene(t, r.stderr, `las columnas de --no-samples («a,b», «dice "hola"», «dni») se suben`)
+}
+
 func TestPushLaAyudaExplicaLasComillas(t *testing.T) {
 	var ayuda bytes.Buffer
 	cmd := newDataPushCmd(appctx.Deps{}, ritmoRapido())
@@ -254,7 +264,7 @@ func TestPushNoSamplesSeEnviaYAvisaDeSuLimite(t *testing.T) {
 	if string(s.apertura["noSamples"]) != `["dni","email"]` || string(s.apertura["allowSamples"]) != `["ciudad"]` {
 		t.Errorf("apertura = %s", s.apertura)
 	}
-	for _, frase := range []string{"dni, email", "se suben", "llegan al modelo", "quítalas del fichero"} {
+	for _, frase := range []string{"«dni», «email»", "se suben", "llegan al modelo", "quítalas del fichero"} {
 		if !strings.Contains(r.stderr, frase) {
 			t.Errorf("el aviso no dice %q: %q", frase, r.stderr)
 		}
@@ -606,6 +616,27 @@ func TestPushSiElServidorCaeTrasElCommitDaElID(t *testing.T) {
 	}
 }
 
+// Si la clave deja de valer después del commit, la carga sigue en el servidor:
+// se sale con 3, pero sin dar a entender que no se ha cargado nada.
+func TestPushClaveRevocadaTrasElCommit(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		s := nuevoServidorDeCargas(t)
+		s.intercepta = func(paso string, n int, w http.ResponseWriter, r *http.Request) bool {
+			if paso == "get" {
+				w.WriteHeader(status)
+			}
+			return paso == "get"
+		}
+		e := push(t, s, csv1(t), "--table", "facturas", "--mode", "append").cli(t)
+		if e.ExitCode() != 3 || s.cuantas("delete") != 0 {
+			t.Errorf("%d: salida=%d delete=%d", status, e.ExitCode(), s.cuantas("delete"))
+		}
+		contiene(t, e.Message, "ya estaba enviada", "load-1", "puede terminar en el servidor")
+		contiene(t, e.Hint, "otra clave", `calliope query "SELECT COUNT(*) FROM erp.facturas"`,
+			"/v1/organizations/11111111-aaaa-bbbb-cccc-000000000001/data-loads/load-1")
+	}
+}
+
 // Si ni el commit ni el DELETE obtienen respuesta, no se puede afirmar nada.
 func TestPushSinRespuestaAlCommitNoAfirmaQueLaTablaSigaIgual(t *testing.T) {
 	s := nuevoServidorDeCargas(t)
@@ -884,5 +915,14 @@ func TestPushDiceLaOrganizacionSiLaEligeElProyecto(t *testing.T) {
 	}, csv1(t), "--table", "t", "--mode", "append")
 	if r.err != nil || !strings.Contains(r.stderr, `"acme"`) || !strings.Contains(r.stderr, "--org") {
 		t.Errorf("err=%v stderr=%q", r.err, r.stderr)
+	}
+}
+
+func contiene(t *testing.T, texto string, trozos ...string) {
+	t.Helper()
+	for _, x := range trozos {
+		if !strings.Contains(texto, x) {
+			t.Errorf("falta %q en:\n%s", x, texto)
+		}
 	}
 }

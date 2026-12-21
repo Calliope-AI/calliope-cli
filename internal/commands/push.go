@@ -164,7 +164,17 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 func noSamplesNotice(columnas []string) string {
 	return fmt.Sprintf("Aviso: las columnas de --no-samples (%s) se suben y se pueden consultar. Calliope no guarda ejemplos suyos, "+
 		"pero si una consulta las lee, sus valores llegan al modelo. Para evitarlo, quítalas del fichero antes de subirlo.",
-		strings.Join(columnas, ", "))
+		entreComillas(columnas))
+}
+
+// entreComillas escribe cada nombre entre comillas angulares: así «a,b» se ve
+// como una sola columna.
+func entreComillas(nombres []string) string {
+	partes := make([]string, len(nombres))
+	for i, n := range nombres {
+		partes[i] = "«" + sinControl(n) + "»"
+	}
+	return strings.Join(partes, ", ")
 }
 
 // request valida los flags y arma la petición de apertura. Solo comprueba lo
@@ -288,9 +298,10 @@ func (p *pusher) run(ctx context.Context, org string, req sdk.OpenLoadRequest, f
 		return nil, p.stop(ctx, espera, err)
 	}
 	fmt.Fprintf(p.progreso, "Cargando en %s…\n", sinControl(carga.Table))
+	tabla := carga.Table
 	carga, err = p.wait(espera, carga)
 	if err != nil {
-		return nil, p.stopCommitted(ctx, espera, err)
+		return nil, p.stopCommitted(ctx, espera, tabla, err)
 	}
 	if carga.Status != sdk.LoadCompleted && carga.Status != sdk.LoadNoChanges {
 		return nil, failedLoadError(carga)
@@ -430,11 +441,22 @@ func (p *pusher) stop(ctx, espera context.Context, err error) error {
 
 // stopCommitted abandona cuando la carga ya está en el servidor: no se puede
 // ni se debe cancelar.
-func (p *pusher) stopCommitted(ctx, espera context.Context, err error) error {
+func (p *pusher) stopCommitted(ctx, espera context.Context, tabla string, err error) error {
 	e := withLoadID(p.reason(ctx, espera, err), p.loadID)
 	propio := e.Reason == "INTERRUPTED" || e.Code == output.CodeTimeout
-	if propio || sdk.IsTemporary(err) {
+	switch {
+	case propio || sdk.IsTemporary(err):
 		p.stillRunning(e, propio)
+	case e.Code == output.CodeUnauthorized:
+		// La clave dejó de valer, pero el servidor ya tiene la carga: que no
+		// parezca que no se ha cargado nada.
+		e.Message += fmt.Sprintf(" La carga %s ya estaba enviada y puede terminar en el servidor.", p.loadID)
+		comprobar := "consulta la tabla"
+		if identificadorSQL.MatchString(tabla) {
+			comprobar = fmt.Sprintf("consulta la tabla con: calliope query \"SELECT COUNT(*) FROM %s\"", tabla)
+		}
+		e.Hint = fmt.Sprintf("Para saber si terminó, con otra clave válida %s, o mira la carga en la API: GET /v1/organizations/%s/data-loads/%s. Si no terminó, vuelve a lanzar el comando: no duplica datos. ",
+			comprobar, p.orgID, p.loadID) + e.Hint
 	}
 	return e
 }
