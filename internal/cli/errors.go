@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -40,6 +42,16 @@ func flagError(cmd *cobra.Command, err error) error {
 		return output.NewError(output.CodeUsage,
 			fmt.Sprintf("Flag desconocido: %s.", literal),
 			"Consulta los flags disponibles con: "+cmd.CommandPath()+" --help")
+	}
+	// Un valor que la propia opción rechaza con un error ya explicado: se le
+	// añade el nombre de la opción.
+	var invalido *pflag.InvalidValueError
+	var propio *output.CLIError
+	if errors.As(err, &invalido) && errors.As(err, &propio) {
+		e := *propio
+		primera, n := utf8.DecodeRuneInString(e.Message)
+		e.Message = "--" + invalido.GetFlag().Name + ": " + string(unicode.ToLower(primera)) + e.Message[n:]
+		return &e
 	}
 	return output.NewError(output.CodeUsage,
 		fmt.Sprintf("Flag inválido: %v.", err),

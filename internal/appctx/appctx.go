@@ -87,8 +87,34 @@ type Context struct {
 }
 
 // Build monta el contexto y exige credencial y organización. Es lo que usan
-// todos los comandos que hablan con el backend.
+// todos los comandos que hablan con el backend por nombre de organización.
 func Build(cmd *cobra.Command, d Deps) (*Context, error) {
+	ctx, err := BuildWithoutOrg(cmd, d)
+	if err != nil {
+		return nil, err
+	}
+
+	if ctx.Org == "" {
+		// cmd.Context() es nil en un comando que no ha pasado por Execute
+		// (Cobra solo lo rellena ahí). Build es una función de librería y no
+		// debe depender de eso.
+		cctx := cmd.Context()
+		if cctx == nil {
+			cctx = context.Background()
+		}
+		org, err := resolveOrgFromCredential(cctx, ctx.Client)
+		if err != nil {
+			return nil, err
+		}
+		ctx.Org = org
+	}
+	return ctx, nil
+}
+
+// BuildWithoutOrg exige credencial pero no organización: Org queda vacío si no
+// está fijada por ninguna vía. Lo usan los comandos que necesitan el id de la
+// organización y por tanto consultan el listado ellos mismos.
+func BuildWithoutOrg(cmd *cobra.Command, d Deps) (*Context, error) {
 	ctx, err := BuildWithoutCredential(cmd, d)
 	if err != nil {
 		return nil, err
@@ -111,21 +137,6 @@ func Build(cmd *cobra.Command, d Deps) (*Context, error) {
 		Timeout:    TimeoutOf(ctx.Cfg),
 		UserAgent:  "calliope-cli/" + version.Version,
 	})
-
-	if ctx.Org == "" {
-		// cmd.Context() es nil en un comando que no ha pasado por Execute
-		// (Cobra solo lo rellena ahí). Build es una función de librería y no
-		// debe depender de eso.
-		cctx := cmd.Context()
-		if cctx == nil {
-			cctx = context.Background()
-		}
-		org, err := resolveOrgFromCredential(cctx, ctx.Client)
-		if err != nil {
-			return nil, err
-		}
-		ctx.Org = org
-	}
 	return ctx, nil
 }
 
@@ -260,7 +271,7 @@ func resolveOrgFromCredential(ctx context.Context, c *sdk.Client) (string, error
 	if err != nil {
 		// Un fallo aquí no debe tapar el problema real: al usuario le falta
 		// una organización, y la acción que lo desbloquea es la misma.
-		return "", errNoOrg("")
+		return "", NoOrgError("")
 	}
 	if len(orgs) == 1 {
 		return orgs[0].Name, nil
@@ -270,10 +281,12 @@ func resolveOrgFromCredential(ctx context.Context, c *sdk.Client) (string, error
 	for _, o := range orgs {
 		nombres = append(nombres, o.Name)
 	}
-	return "", errNoOrg(strings.Join(nombres, ", "))
+	return "", NoOrgError(strings.Join(nombres, ", "))
 }
 
-func errNoOrg(disponibles string) *output.CLIError {
+// NoOrgError es el error de no tener organización elegida. disponibles, si no
+// está vacío, es la lista de nombres que se ofrece en la pista.
+func NoOrgError(disponibles string) *output.CLIError {
 	hint := "Elige una con: calliope orgs use <nombre>   (lista las disponibles con: calliope orgs list)"
 	if disponibles != "" {
 		hint = "Elige una con: calliope orgs use <nombre>   Disponibles: " + disponibles

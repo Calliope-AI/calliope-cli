@@ -116,6 +116,27 @@ func TestFlagDesconocidoEsCLIError(t *testing.T) {
 	}
 }
 
+// Una lista de columnas que no se entiende da un error en español que nombra
+// la opción, no el del lector de CSV.
+func TestListaDeColumnasMalEscritaEsCLIError(t *testing.T) {
+	var out bytes.Buffer
+	root := NewRootCmd(appctx.Deps{})
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"data", "push", "a.csv", "--table", "t", "--mode", "append", "--no-samples", `nombre "raro"`})
+	err := root.Execute()
+	var cliErr *output.CLIError
+	if !errors.As(err, &cliErr) || output.ExitCodeFor(err) != 2 {
+		t.Fatalf("err = %T %v", err, err)
+	}
+	if !strings.HasPrefix(cliErr.Message, "--no-samples: no se entiende") || strings.Contains(cliErr.Message, "invalid argument") || strings.Contains(cliErr.Message, "bare") {
+		t.Errorf("mensaje = %q", cliErr.Message)
+	}
+	if !strings.Contains(cliErr.Hint, `""`) {
+		t.Errorf("pista = %q", cliErr.Hint)
+	}
+}
+
 // TestUnComandoConocidoNoSeVeAfectado comprueba que wrapUnknownCommand no
 // toca un error que no coincide con el patrón "unknown command": no debe
 // enmascarar ningún otro fallo (p. ej. el que ya produce exactArgs) detrás
