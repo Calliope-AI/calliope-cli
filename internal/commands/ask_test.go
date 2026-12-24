@@ -121,6 +121,43 @@ func TestAskEnJSONIncluyeElSQLSiLoHay(t *testing.T) {
 	}
 }
 
+// Con varias consultas el backend manda sql null arriba y cada SQL en su
+// elemento de queries.
+func TestAskEnJSONIncluyeElSQLDeCadaConsulta(t *testing.T) {
+	d, stdout, st := depsWithServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"success":true,"text":"x","sql":null,"queries":[
+			{"id":"q1","sql":"SELECT 1 WHERE 2 > 1"},{"id":"q2","sql":null},{"id":"q3"}]}`))
+	})
+	if err := st.Save(auth.Credential{Kind: auth.KindAPIKey, Token: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	root := testRoot(NewAskCmd(d), stdout)
+	root.SetArgs([]string{"ask", "¿ventas?", "--json"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("ask: %v", err)
+	}
+	var env struct {
+		Data struct {
+			Queries []map[string]any `json:"queries"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	q := env.Data.Queries
+	if len(q) != 3 {
+		t.Fatalf("queries = %v, se esperaban 3", q)
+	}
+	if q[0]["sql"] != "SELECT 1 WHERE 2 > 1" {
+		t.Errorf("sql de q1 = %v", q[0]["sql"])
+	}
+	for _, x := range q[1:] {
+		if v, esta := x["sql"]; esta {
+			t.Errorf("%v: sin SQL el campo se omite, se obtuvo %v", x["id"], v)
+		}
+	}
+}
+
 func TestAskEnMarkdownCitaLasFuentes(t *testing.T) {
 	d, stdout, st := depsWithServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(respuestaAsk))
