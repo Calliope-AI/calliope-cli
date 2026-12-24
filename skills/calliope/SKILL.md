@@ -81,5 +81,9 @@ Los fallos salen con esta forma, y `hint` dice qué hacer:
 
     {"ok": false, "error": {"code": "UNAUTHORIZED", "message": "…", "hint": "Ejecuta: calliope auth login"}}
 
+Si a la clave de API le falta un permiso, `error.reason` es
+`API_KEY_SCOPE_DENIED` y `error.details.requiredScopes` dice cuáles sirven
+(basta uno). No reintentes: hace falta otra clave.
+
 Códigos de salida: `0` correcto · `1` error · `2` uso incorrecto ·
 `3` no autorizado · `4` no encontrado · `5` límite superado.
