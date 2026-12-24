@@ -39,8 +39,11 @@ type AskQueryDataset struct {
 
 // AskResponse es la respuesta de /ask.
 type AskResponse struct {
-	Success      bool                `json:"success"`
-	Text         string              `json:"text"`
+	Success bool   `json:"success"`
+	Text    string `json:"text"`
+	// SQL es la consulta que da la respuesta. El backend no la manda si no hubo
+	// ninguna o si hubo varias (Queries).
+	SQL          *string             `json:"sql,omitempty"`
 	Data         []map[string]any    `json:"data"`
 	RowCount     *int                `json:"rowCount"`
 	Queries      []AskQueryDataset   `json:"queries"`

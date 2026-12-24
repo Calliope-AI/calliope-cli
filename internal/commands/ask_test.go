@@ -82,6 +82,45 @@ func TestAskDevuelveTextoYFuentes(t *testing.T) {
 	}
 }
 
+// El campo solo aparece si el backend lo manda: sin él, la salida es la de
+// siempre.
+func TestAskEnJSONIncluyeElSQLSiLoHay(t *testing.T) {
+	const consulta = "SELECT mes FROM ventas WHERE importe > 10"
+	casos := map[string]struct {
+		cuerpo string
+		quiero any // nil: la clave no debe estar
+	}{
+		"con sql":  {`{"success":true,"text":"x","sql":"` + consulta + `"}`, consulta},
+		"sql null": {`{"success":true,"text":"x","sql":null}`, nil},
+		"sin sql":  {respuestaAsk, nil},
+	}
+	for nombre, caso := range casos {
+		t.Run(nombre, func(t *testing.T) {
+			d, stdout, st := depsWithServer(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte(caso.cuerpo))
+			})
+			if err := st.Save(auth.Credential{Kind: auth.KindAPIKey, Token: "k"}); err != nil {
+				t.Fatal(err)
+			}
+			root := testRoot(NewAskCmd(d), stdout)
+			root.SetArgs([]string{"ask", "¿ventas?", "--json"})
+			if err := root.Execute(); err != nil {
+				t.Fatalf("ask: %v", err)
+			}
+			var env struct {
+				Data map[string]any `json:"data"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+				t.Fatal(err)
+			}
+			got, esta := env.Data["sql"]
+			if esta != (caso.quiero != nil) || got != caso.quiero {
+				t.Errorf("sql = %v (presente: %v), se esperaba %v", got, esta, caso.quiero)
+			}
+		})
+	}
+}
+
 func TestAskEnMarkdownCitaLasFuentes(t *testing.T) {
 	d, stdout, st := depsWithServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(respuestaAsk))
