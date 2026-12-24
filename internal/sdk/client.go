@@ -106,9 +106,7 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		// Para los status conocidos el cuerpo se descarta: el mensaje propio es
-		// más útil que el del backend. Para el resto sí se lee, acotado, porque
-		// es lo único que permite diagnosticar un fallo del servidor.
+		// El texto del backend no se muestra nunca; ver mapStatus.
 		return mapStatus(resp.StatusCode, resp.Body)
 	}
 
@@ -135,7 +133,14 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 // mapStatus traduce el status a un error limpio, sin cuerpo del backend.
 // Sigue el criterio de mapError en calliope-data-mcp.
 func mapStatus(status int, cuerpo io.Reader) error {
-	// El cuerpo se descarta siempre: el spec (§6.3) prohíbe filtrar la
+	// De un 403 solo se aprovecha qué permiso le falta a la clave (scope.go).
+	if status == http.StatusForbidden {
+		if e := readScopeError(cuerpo); e != nil {
+			return e
+		}
+	}
+
+	// Lo demás del cuerpo se descarta siempre: el spec (§6.3) prohíbe filtrar la
 	// respuesta del backend, y con razón -puede traer trazas con rutas de
 	// ficheros del servidor-. El status sí se muestra: no es el cuerpo, no
 	// revela internals, y sin él un 500, un 502 y un 504 son indistinguibles

@@ -40,6 +40,11 @@ type CLIError struct {
 	Code    Code
 	Message string
 	Hint    string
+	// Reason es el motivo concreto que dio el backend (p. ej. KEY_MISMATCH) y
+	// Details, sus datos. Opcionales: solo salen en modo JSON, para que un
+	// script distinga casos que comparten código de salida.
+	Reason  string
+	Details map[string]any
 }
 
 // NewError construye un CLIError. Pasa hint vacío solo si de verdad no hay
@@ -57,7 +62,7 @@ func (e *CLIError) ExitCode() int { return e.Code.ExitCode() }
 func (e *CLIError) Envelope() Envelope {
 	return Envelope{
 		OK:    false,
-		Error: &Error{Code: string(e.Code), Message: e.Message, Hint: e.Hint},
+		Error: &Error{Code: string(e.Code), Reason: e.Reason, Message: e.Message, Hint: e.Hint, Details: e.Details},
 	}
 }
 
