@@ -31,6 +31,7 @@ type AskDocumentSource struct {
 // AskQueryDataset es uno de los conjuntos de datos que respaldan la respuesta.
 type AskQueryDataset struct {
 	ID       string           `json:"id"`
+	SQL      *string          `json:"sql,omitempty"`
 	Purpose  *string          `json:"purpose"`
 	Data     []map[string]any `json:"data"`
 	RowCount *int             `json:"rowCount"`
@@ -39,8 +40,11 @@ type AskQueryDataset struct {
 
 // AskResponse es la respuesta de /ask.
 type AskResponse struct {
-	Success      bool                `json:"success"`
-	Text         string              `json:"text"`
+	Success bool   `json:"success"`
+	Text    string `json:"text"`
+	// SQL es la consulta que da la respuesta. El backend no la manda si no hubo
+	// ninguna; si hubo varias, va en cada elemento de Queries.
+	SQL          *string             `json:"sql,omitempty"`
 	Data         []map[string]any    `json:"data"`
 	RowCount     *int                `json:"rowCount"`
 	Queries      []AskQueryDataset   `json:"queries"`
