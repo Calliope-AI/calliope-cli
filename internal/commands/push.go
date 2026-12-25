@@ -145,7 +145,7 @@ func newDataPushCmd(d appctx.Deps, ritmo pushPacing) *cobra.Command {
 			}
 			carga, err := p.run(senales, ctx.Org, peticion, ficheros, f.timeout)
 			if err != nil {
-				return err
+				return explainTableLost(err, cmd, args[0], f.mode)
 			}
 			return ctx.Render(pushResult(carga, f.mode, d.Stderr))
 		},

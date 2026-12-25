@@ -87,6 +87,11 @@ credencial, ese comando dice exactamente qué ejecutar.
 Usa en SQL el nombre de tabla que devuelve `.data.table`, no el de `--table`.
 Repetir el mismo comando es seguro. Opciones y formatos: `calliope data push --help`.
 
+Si falla con `error.reason` `TABLE_LOST`, Calliope ha perdido los datos de la
+tabla: no reintentes y avisa a la persona. No lances por tu cuenta el
+`--mode replace` que propone `hint`: si el fichero no trae la tabla entera, el
+resto de filas no estará.
+
 `--no-samples dni,email` **no oculta esas columnas**: se suben, y Calliope no
 guarda ni envía ejemplos suyos por su cuenta. Pero si una consulta las lee,
 sus valores llegan al modelo. Quien no quiera ese riesgo debe quitar la
