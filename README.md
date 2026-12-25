@@ -103,6 +103,11 @@ que rehacer estas tablas: si se perdieran, habría que volver a subirlas. En una
 tabla que solo recibe `upsert`, un `replace` de vez en cuando libera además el
 espacio que ocupan los ficheros anteriores en tu plan.
 
+Si Calliope pierde los datos de una tabla, `append` y `upsert` fallan con
+`TABLE_LOST` (salida 6) sin escribir nada. Repetir no lo arregla: avisa al
+administrador de Calliope para que la recupere, o sube la tabla **entera** con
+`--mode replace`.
+
 ### Columnas con datos personales
 
     calliope data push ciudadanos.parquet --table ciudadanos --mode replace --no-samples dni,nombre,email
